@@ -1,0 +1,29 @@
+# API contract index
+
+This index is the source of truth for endpoint contracts. Before coding an endpoint, define its method, path, authentication, request DTO, response DTO, validation and error cases in a dedicated document here.
+
+## Implemented API contracts
+- Health: `GET /api/v1/health` — [HEALTH_API.md](./HEALTH_API.md)
+- Authentication & User Profile:
+  - `POST /api/v1/auth/register` — [AUTH_API.md](./AUTH_API.md)
+  - `POST /api/v1/auth/login` — [AUTH_API.md](./AUTH_API.md)
+  - `POST /api/v1/auth/logout` — [AUTH_API.md](./AUTH_API.md)
+  - `GET /api/v1/users/me` — [AUTH_API.md](./AUTH_API.md)
+
+## Planned API groups (not implemented yet)
+- Route planning/optimization: `/api/v1/routes/**`
+- Journeys/history: `/api/v1/journeys/**`
+- Assistant: `/api/v1/assistant/**`
+
+These are planned namespaces, not a claim that endpoints already exist. Finalize exact endpoint contracts before implementation and keep frontend services synchronized.
+
+## Contract checklist
+- [x] HTTP method and path
+- [x] Authentication requirement
+- [x] Request DTO and field types
+- [x] Response DTO and field types
+- [x] Validation rules
+- [x] Error response structure
+- [x] Persistence effects
+- [x] Provider dependencies and timeout behavior
+- [x] Frontend service and tests

@@ -1,0 +1,113 @@
+.rw-footer {
+  background-color: var(--color-deep-navy);
+  color: rgba(255, 242, 223, 0.82);
+  padding: 4.5rem 0 2rem;
+}
+
+.rw-footer__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2.5rem;
+  padding-bottom: 3rem;
+  border-bottom: 1px solid rgba(255, 242, 223, 0.12);
+}
+
+.rw-footer__brand-col {
+  max-width: 360px;
+}
+
+.rw-footer__desc {
+  margin-top: 1.15rem;
+  font-size: 0.93rem;
+  line-height: 1.65;
+  color: rgba(255, 242, 223, 0.72);
+}
+
+.rw-footer__status {
+  margin-top: 1.25rem;
+  display: inline-block;
+  background-color: rgba(255, 255, 255, 0.92);
+  border-radius: var(--radius-pill);
+}
+
+.rw-footer__heading {
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-cream);
+  margin-bottom: 1rem;
+}
+
+.rw-footer__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  font-size: 0.93rem;
+}
+
+.rw-footer__list a {
+  color: rgba(255, 242, 223, 0.74);
+  transition: color var(--transition-fast);
+}
+
+.rw-footer__list a:hover {
+  color: var(--color-primary-orange);
+}
+
+.rw-footer__trust-note {
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  background-color: rgba(255, 242, 223, 0.06);
+  border: 1px solid rgba(255, 242, 223, 0.12);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: rgba(255, 242, 223, 0.8);
+}
+
+.rw-footer__trust-note svg {
+  flex-shrink: 0;
+  color: var(--color-primary-orange);
+  margin-top: 2px;
+}
+
+.rw-footer__bottom {
+  padding-top: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  color: rgba(255, 242, 223, 0.62);
+}
+
+.rw-footer__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rw-footer__meta svg {
+  color: var(--color-primary-orange);
+}
+
+@media (min-width: 640px) {
+  .rw-footer__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 960px) {
+  .rw-footer__grid {
+    grid-template-columns: 1.6fr 1fr 1fr 1.1fr;
+  }
+
+  .rw-footer__bottom {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}

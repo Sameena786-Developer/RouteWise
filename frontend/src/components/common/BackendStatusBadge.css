@@ -1,0 +1,74 @@
+.rw-status-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  line-height: 1.2;
+}
+
+.rw-status-pill.is-compact {
+  padding: 0.32rem 0.7rem;
+  font-size: 0.74rem;
+}
+
+.rw-status-pill--loading {
+  background-color: rgba(36, 51, 75, 0.06);
+  color: var(--color-deep-navy);
+  border-color: rgba(36, 51, 75, 0.12);
+}
+
+.rw-status-pill--up {
+  background-color: var(--color-status-up-bg);
+  color: var(--color-status-up-text);
+  border-color: rgba(46, 75, 50, 0.2);
+}
+
+.rw-status-pill--warn {
+  background-color: var(--color-status-warn-bg);
+  color: var(--color-status-warn-text);
+  border-color: rgba(217, 119, 36, 0.28);
+}
+
+.rw-status-pill--error {
+  background-color: var(--color-status-error-bg);
+  color: var(--color-status-error-text);
+  border-color: rgba(217, 119, 87, 0.34);
+}
+
+.rw-status-divider {
+  opacity: 0.45;
+}
+
+.rw-status-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-left: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid currentColor;
+  background: rgba(255, 255, 255, 0.65);
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  transition: background-color var(--transition-fast);
+}
+
+.rw-status-retry:hover {
+  background: #FFFFFF;
+}
+
+@keyframes rwSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rw-spin {
+  animation: rwSpin 0.9s linear infinite;
+}

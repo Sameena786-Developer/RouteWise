@@ -1,0 +1,28 @@
+spring:
+  config:
+    import: ""
+  datasource:
+    url: jdbc:h2:mem:routewise_test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    database-platform: org.hibernate.dialect.H2Dialect
+    properties:
+      hibernate:
+        boot:
+          allow_jdbc_metadata_access: true
+
+routewise:
+  database:
+    host: localhost
+    port: 3306
+    name: routewise_test
+    username: sa
+  security:
+    jwt-secret: test-only-jwt-signing-key-with-sufficient-entropy-32bytes
+    jwt-expiration-ms: 3600000
+    cookie-name: rw_access_token
+    cookie-secure: false
