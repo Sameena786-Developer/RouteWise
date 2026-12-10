@@ -14,7 +14,9 @@ body {
   font-family: var(--font-sans);
   color: var(--color-text-primary);
   background-color: var(--color-bg);
-  line-height: 1.55;
+  font-size: var(--text-body);
+  line-height: 1.6;
+  font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
@@ -29,8 +31,8 @@ h6 {
   margin: 0;
   font-family: var(--font-display);
   color: var(--color-text-primary);
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 
 p {
@@ -60,7 +62,7 @@ svg {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-deep-orange);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
@@ -77,17 +79,18 @@ svg {
   }
 }
 
-/* Architectural Button System */
+/* Button system: one primary (orange fill, navy text), one quiet secondary */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  font-weight: 600;
-  font-size: 0.9rem;
+  font-weight: 700;
+  font-size: var(--text-nav);
   line-height: 1;
+  letter-spacing: -0.005em;
   border-radius: var(--radius-sm);
-  padding: 0.78rem 1.25rem;
+  padding: 0.8rem 1.2rem;
   border: 1px solid transparent;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast),
     background-color var(--transition-fast), border-color var(--transition-fast),
@@ -96,42 +99,46 @@ svg {
 }
 
 .btn:active {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn-primary {
-  background-color: var(--color-deep-orange);
-  color: #FFFFFF;
-  box-shadow: 0 1px 2px rgba(36, 51, 75, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background-image: var(--gradient-accent);
+  color: var(--color-ink);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 6px 18px -6px rgba(245, 160, 75, 0.55);
 }
 
-.btn-primary:hover {
-  background-color: var(--color-accent-hover);
+.btn-primary:hover:not(:disabled) {
+  background-image: var(--gradient-accent-hover);
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(217, 119, 36, 0.25);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset, var(--shadow-glow);
 }
 
 .btn-secondary {
-  background-color: var(--color-surface);
-  color: var(--color-deep-navy);
+  background-color: transparent;
+  color: var(--color-text-primary);
   border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-xs);
 }
 
 .btn-secondary:hover {
-  border-color: var(--color-deep-navy);
-  background-color: var(--color-surface-subtle);
+  border-color: var(--color-text-primary);
+  background-color: rgba(255, 242, 223, 0.06);
   transform: translateY(-1px);
 }
 
 .btn-navy {
-  background-color: var(--color-deep-navy);
-  color: #FFFFFF;
-  box-shadow: var(--shadow-xs);
+  background-color: rgba(255, 242, 223, 0.08);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-strong);
 }
 
 .btn-navy:hover {
-  background-color: var(--color-navy-950);
+  background-color: rgba(255, 242, 223, 0.14);
   transform: translateY(-1px);
 }
 
@@ -142,8 +149,8 @@ svg {
 }
 
 .btn-ghost:hover {
-  color: var(--color-deep-navy);
-  background-color: rgba(36, 51, 75, 0.05);
+  color: var(--color-text-primary);
+  background-color: rgba(255, 242, 223, 0.07);
 }
 
 /* Refined Entrance Animation */
@@ -181,6 +188,7 @@ svg {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

@@ -1,24 +1,9 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Clock, Compass, Footprints, Waypoints, X } from 'lucide-react';
+import { CheckCircle2, Clock, Compass, Footprints, Waypoints, X } from 'lucide-react';
 import { HeroRouteIllustration } from '../../components/routes/HeroRouteIllustration';
 import { useAuth } from '../../context/AuthContext';
 import './HomePage.css';
-
-const VALUE_PROPS = [
-  {
-    label: 'Visit Sequence',
-    value: 'Ordered multi-stop paths',
-  },
-  {
-    label: 'Travel Modes',
-    value: 'Car, bike & walking',
-  },
-  {
-    label: 'Priorities',
-    value: 'Time, distance & cost',
-  },
-];
 
 const FEATURE_ITEMS = [
   {
@@ -66,12 +51,10 @@ export function HomePage({ activePanel, onOpenPanel, onClosePanel }) {
       <div className="container rw-home__inner">
         <div className="rw-home__grid">
           <div className="rw-home__copy animate-enter">
-            <span className="rw-home__kicker">Multi-Stop Delivery Routing</span>
-
             <h1 className="rw-home__title">
               Plan Smarter.
               <br />
-              <span className="rw-home__title-accent">Deliver Faster.</span>
+              Deliver Faster.
             </h1>
 
             <p className="rw-home__desc">
@@ -85,7 +68,6 @@ export function HomePage({ activePanel, onOpenPanel, onClosePanel }) {
                 className="btn btn-primary"
               >
                 Start Planning
-                <ArrowRight size={15} aria-hidden="true" />
               </Link>
               <button
                 type="button"
@@ -96,14 +78,6 @@ export function HomePage({ activePanel, onOpenPanel, onClosePanel }) {
               </button>
             </div>
 
-            <dl className="rw-home__specs">
-              {VALUE_PROPS.map((item) => (
-                <div key={item.label} className="rw-home__spec">
-                  <dt>{item.label}</dt>
-                  <dd>{item.value}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
 
           <div className="rw-home__visual animate-enter animate-enter-delay-1">
@@ -205,7 +179,6 @@ export function HomePage({ activePanel, onOpenPanel, onClosePanel }) {
               <div className="rw-sheet__actions">
                 <Link to="/register" className="btn btn-primary" onClick={() => onClosePanel?.()}>
                   Get Started
-                  <ArrowRight size={14} aria-hidden="true" />
                 </Link>
                 <Link to="/login" className="btn btn-secondary" onClick={() => onClosePanel?.()}>
                   Login

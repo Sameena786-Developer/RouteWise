@@ -16,7 +16,7 @@ export function ProtectedRoute({ children }) {
           alignItems: 'center',
           justifyContent: 'center',
           gap: '0.65rem',
-          color: 'var(--color-deep-navy)',
+          color: 'var(--color-text-primary)',
           fontWeight: 600,
         }}
         role="status"

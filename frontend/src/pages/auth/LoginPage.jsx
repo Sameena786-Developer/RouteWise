@@ -2,15 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowRight,
   CheckCircle2,
-  Compass,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   Mail,
 } from 'lucide-react';
+import { RouteTrace } from '../../components/routes/RouteTrace';
 import { useAuth } from '../../context/AuthContext';
 import './AuthPages.css';
 
@@ -80,7 +79,6 @@ export function LoginPage() {
         <div className="rw-auth-shell animate-enter">
           <aside className="rw-auth-aside">
             <div>
-              <span className="rw-auth-aside__kicker">RouteWise Workspace</span>
               <h2 className="rw-auth-aside__title">Sign in to manage your delivery routes</h2>
               <p className="rw-auth-aside__desc">
                 Access your RouteWise account to organize multi-stop runs and keep your transport
@@ -103,10 +101,7 @@ export function LoginPage() {
               </ul>
             </div>
 
-            <div className="rw-auth-aside__route">
-              <Compass size={15} aria-hidden="true" />
-              <span>Plan Smarter. Deliver Faster.</span>
-            </div>
+            <RouteTrace />
           </aside>
 
           <div className="rw-auth-form-wrap">
@@ -203,7 +198,6 @@ export function LoginPage() {
                 ) : (
                   <>
                     Sign In
-                    <ArrowRight size={15} aria-hidden="true" />
                   </>
                 )}
               </button>

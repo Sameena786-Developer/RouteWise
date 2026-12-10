@@ -17,9 +17,9 @@
 }
 
 .rw-status-pill--loading {
-  background-color: rgba(36, 51, 75, 0.06);
-  color: var(--color-deep-navy);
-  border-color: rgba(36, 51, 75, 0.12);
+  background-color: rgba(255, 242, 223, 0.06);
+  color: var(--color-text-primary);
+  border-color: rgba(255, 242, 223, 0.12);
 }
 
 .rw-status-pill--up {
@@ -60,7 +60,7 @@
 }
 
 .rw-status-retry:hover {
-  background: #FFFFFF;
+  background: var(--color-surface);
 }
 
 @keyframes rwSpin {

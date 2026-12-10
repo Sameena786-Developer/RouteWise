@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, LogOut, Menu, User, X } from 'lucide-react';
+import { LogOut, Menu, User, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { useAuth } from '../../context/AuthContext';
 import './Navbar.css';
@@ -89,9 +89,8 @@ export function Navbar({ activePanel, onOpenPanel }) {
               <Link to="/login" className="btn btn-ghost rw-navbar__login">
                 Login
               </Link>
-              <Link to="/register" className="btn btn-navy rw-navbar__cta">
+              <Link to="/register" className="btn btn-primary rw-navbar__cta">
                 Get Started
-                <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </>
           )}
@@ -152,9 +151,8 @@ export function Navbar({ activePanel, onOpenPanel }) {
                   <Link to="/login" className="btn btn-secondary">
                     Login
                   </Link>
-                  <Link to="/register" className="btn btn-navy">
+                  <Link to="/register" className="btn btn-primary">
                     Get Started
-                    <ArrowRight size={14} aria-hidden="true" />
                   </Link>
                 </>
               )}

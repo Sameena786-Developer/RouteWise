@@ -2,10 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowRight,
   Check,
   CheckCircle2,
-  Compass,
   Eye,
   EyeOff,
   Loader2,
@@ -13,6 +11,7 @@ import {
   Mail,
   User,
 } from 'lucide-react';
+import { RouteTrace } from '../../components/routes/RouteTrace';
 import { useAuth } from '../../context/AuthContext';
 import './AuthPages.css';
 
@@ -143,7 +142,6 @@ export function RegisterPage() {
         <div className="rw-auth-shell animate-enter">
           <aside className="rw-auth-aside">
             <div>
-              <span className="rw-auth-aside__kicker">Get Started</span>
               <h2 className="rw-auth-aside__title">Built for efficient multi-stop delivery</h2>
               <p className="rw-auth-aside__desc">
                 Create your RouteWise account to organize delivery stops and reduce wasted travel
@@ -166,10 +164,7 @@ export function RegisterPage() {
               </ul>
             </div>
 
-            <div className="rw-auth-aside__route">
-              <Compass size={15} aria-hidden="true" />
-              <span>Plan Smarter. Deliver Faster.</span>
-            </div>
+            <RouteTrace />
           </aside>
 
           <div className="rw-auth-form-wrap">
@@ -368,7 +363,6 @@ export function RegisterPage() {
                 ) : (
                   <>
                     Create Account
-                    <ArrowRight size={15} aria-hidden="true" />
                   </>
                 )}
               </button>
