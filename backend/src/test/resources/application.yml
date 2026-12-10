@@ -26,3 +26,23 @@ routewise:
     jwt-expiration-ms: 3600000
     cookie-name: rw_access_token
     cookie-secure: false
+  providers:
+    geocoding-provider: geoapify
+    routing-provider: geoapify
+    geoapify-api-key: ""
+    geoapify-base-url: https://api.geoapify.com
+    photon-base-url: https://photon.komoot.io
+    osrm-base-url: https://router.project-osrm.org
+    connect-timeout-ms: 2000
+    read-timeout-ms: 4000
+    cache-ttl-seconds: 300
+  fuel:
+    default-price-inr-per-liter: 102.0
+    car-km-per-liter: 15.0
+    motorcycle-km-per-liter: 45.0
+    van-km-per-liter: 11.0
+  llm:
+    provider: gemini
+    gemini-api-key: ""
+    gemini-model: gemini-2.5-flash
+    timeout-ms: 2000
