@@ -8,7 +8,9 @@ import java.util.List;
  */
 public record RouteOptimizeResponse(
         LocationPointDto origin,
+        List<LocationPointDto> originalDestinations,
         List<OptimizedStop> orderedStops,
+        RouteLeg returnLegToOrigin,
         List<double[]> fullPolyline,
         MapBounds bounds,
         RouteSummary summary,

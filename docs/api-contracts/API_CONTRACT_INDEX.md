@@ -9,9 +9,13 @@ This index is the source of truth for endpoint contracts. Before coding an endpo
   - `POST /api/v1/auth/login` — [AUTH_API.md](./AUTH_API.md)
   - `POST /api/v1/auth/logout` — [AUTH_API.md](./AUTH_API.md)
   - `GET /api/v1/users/me` — [AUTH_API.md](./AUTH_API.md)
+- Locations & Route Optimization:
+  - `GET /api/v1/routes/config` — [ROUTES_API.md](./ROUTES_API.md)
+  - `GET /api/v1/locations/autocomplete` — [ROUTES_API.md](./ROUTES_API.md)
+  - `GET /api/v1/locations/reverse` — [ROUTES_API.md](./ROUTES_API.md)
+  - `POST /api/v1/routes/optimize` — [ROUTES_API.md](./ROUTES_API.md)
 
 ## Planned API groups (not implemented yet)
-- Route planning/optimization: `/api/v1/routes/**`
 - Journeys/history: `/api/v1/journeys/**`
 - Assistant: `/api/v1/assistant/**`
 

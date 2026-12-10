@@ -9,10 +9,19 @@
 - [x] MySQL datasource configured and live connectivity verified (`routewise_db` via `routewise_user`)
 - [x] Module 0 & Module 1 vertical slice implemented & redesigned (compact single-screen SaaS Homepage + `GET /api/v1/health`)
 - [x] Module 2 vertical slice implemented (Spring Security + BCrypt + HttpOnly JWT cookie + MySQL `users` persistence + Login/Register/Profile pages)
+- [x] Phase 3 Stage 1: backend provider integrations (Geoapify primary, Photon + OSRM fallback, timeout/rate-limit handling, provider parsing + fallback tests)
+- [x] Phase 3 Stage 2: backend optimization engine (Held-Karp exact <= 12 destinations, Nearest-Neighbour + Or-opt/2-opt heuristic > 12, Dijkstra / A* diagnostics, objective weighting for time/distance/fuel/cost/balanced)
+- [x] Asymmetric 2-opt defect fixed: local search now combines segment reversal with Or-opt relocation (1-3 stops) and uses exact sequence cost on directed matrices
+
+## Session 3 fix (asymmetric 2-opt)
+- Failing test: `OptimizationEngineTest.twoOptImprovesAsymmetricPathWithoutSymmetryBug`.
+- Cause: the heuristic only tried segment reversals. Reversing any range of the nearest-neighbour order `[0,2,3,4,1]` could not improve cost 50, because the needed move relocates stop `1` from last place to second place. That is a segment relocation, not a reversal.
+- Fix: `NearestNeighbourTwoOptOptimizer` now applies Or-opt relocation of 1-3 consecutive stops as well as 2-opt reversals. Both moves are scored by exact sequence cost, so no symmetric delta formula is assumed on directed road matrices. The test was not changed.
+- Tests: `cd backend; mvn test` -> 29 tests, 29 passed, 0 failed, 0 errors, 0 skipped.
 
 ## NEXT
-**Module 3: Route planner input**
-Implement origin and multiple destination inputs (add/remove/reorder), travel mode (`CAR`, `BIKE`, `WALKING`), optimization objective selection, client/server validation, voice-to-structured-command fallback, and planning request DTOs + contract tests.
+**Module 3: Route planner frontend**
+Backend route planning/optimization is ready. Next: planner input UI (origin, multi-destination add/remove/reorder, `CAR`/`BIKE`/`WALKING`, objective selector), aligned with `docs/api-contracts/ROUTES_API.md`, plus client-side validation. Do not start before backend tests pass (they now pass).
 
 ## Decisions confirmed
 - MySQL schema/database: `routewise_db` verified live on MySQL 8.0 (`routewise_user`@`localhost`), preserving all pre-existing tables and user rows.
