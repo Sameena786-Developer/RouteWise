@@ -12,6 +12,8 @@
 - [x] Phase 3 Stage 1: backend provider integrations (Geoapify primary, Photon + OSRM fallback, timeout/rate-limit handling, provider parsing + fallback tests)
 - [x] Phase 3 Stage 2: backend optimization engine (Held-Karp exact <= 12 destinations, Nearest-Neighbour + Or-opt/2-opt heuristic > 12, Dijkstra / A* diagnostics, objective weighting for time/distance/fuel/cost/balanced)
 - [x] Asymmetric 2-opt defect fixed: local search now combines segment reversal with Or-opt relocation (1-3 stops) and uses exact sequence cost on directed matrices
+- [x] Phase 4: frontend planner at `/planner` with autocomplete, vehicle/priority selection, interactive Leaflet map, results panel, command bar, stale-result handling and unit tests
+- [x] Session 4: OpenStreetMap Nominatim + Overpass providers, Karnataka/Davanagere ranking, full-page scrolling fix, voice `optimize` and `remove last` actions
 
 ## Session 3 fix (asymmetric 2-opt)
 - Failing test: `OptimizationEngineTest.twoOptImprovesAsymmetricPathWithoutSymmetryBug`.
@@ -19,9 +21,88 @@
 - Fix: `NearestNeighbourTwoOptOptimizer` now applies Or-opt relocation of 1-3 consecutive stops as well as 2-opt reversals. Both moves are scored by exact sequence cost, so no symmetric delta formula is assumed on directed road matrices. The test was not changed.
 - Tests: `cd backend; mvn test` -> 29 tests, 29 passed, 0 failed, 0 errors, 0 skipped.
 
+## Phase 4 handoff (frontend planner and interactive map)
+### Completed
+- Protected `/planner` page. Requests go only to the existing contracts: `GET /routes/config`, `GET /locations/autocomplete`, `POST /routes/optimize`.
+- Planner form: origin, 1-25 destinations with add/remove/reorder, real autocomplete suggestions, `CAR`/`MOTORCYCLE`/`VAN`/`WALKING`, five priorities, optional return to start, client validation, loading and error states.
+- Walking mode disables fuel/cost priorities and hides fuel and cost metrics.
+- Leaflet 1.9 + react-leaflet 4.2 map with OpenStreetMap tiles and visible attribution from `routes/config.mapAttribution`. The route line uses `data.fullPolyline`. Numbered markers use `data.orderedStops[].visitOrder`.
+- Results panel: total distance/duration, fuel and cost estimates with assumptions, stop sequence with leg metrics, saved distance/time/fuel/cost versus entered order, algorithm badge, provider warnings, metric sources, and a clear "no safety score" disclosure. The Phase 5 `explanation` field is still `null`, so the panel shows backend order notes and states that no AI explanation is active.
+- Command bar: deterministic client-side parser plus browser speech-to-text when available. It only fills form fields, resolves names through autocomplete, and reports unmatched names. It never changes optimization results.
+- Any input change after a result marks the result as out of date and offers "Optimize again". API errors show a code-specific message with no fabricated route.
+- Existing homepage, login, registration, profile and visual theme preserved. Home CTA and profile link now open `/planner` for signed-in users; navbar has one extra "Plan route" link.
+- Backend code and contracts unchanged in this phase.
+
+### Files created
+- `frontend/src/pages/planner/PlannerPage.jsx`, `PlannerPage.css`
+- `frontend/src/components/planner/PlannerForm.jsx`, `PlannerForm.css`, `LocationAutocomplete.jsx`, `DestinationList.jsx`, `VehicleSelector.jsx`, `PrioritySelector.jsx`, `ResultsPanel.jsx`, `ResultsPanel.css`, `VoiceCommandBar.jsx`
+- `frontend/src/components/maps/RouteMap.jsx`, `RouteMap.css`
+- `frontend/src/services/routes/routeService.js`, `frontend/src/services/geocoding/geocodingService.js`
+- `frontend/src/hooks/useRouteConfig.js`, `useLocationAutocomplete.js`, `useVoiceCommand.js`
+- `frontend/src/utils/plannerValidation.js`, `parsePlannerCommand.js`, `formatMetrics.js`
+- `frontend/src/tests/plannerValidation.test.js`, `parsePlannerCommand.test.js`, `routeService.test.js`, `formatMetrics.test.js`
+
+### Files modified
+- `frontend/src/App.jsx` (protected `/planner` route)
+- `frontend/src/components/navigation/Navbar.jsx` (signed-in "Plan route" link)
+- `frontend/src/pages/home/HomePage.jsx` (Start Planning target)
+- `frontend/src/pages/profile/ProfilePage.jsx` (Open Route Planner target)
+- `frontend/vite.config.js` (Vitest), `frontend/package.json` (Leaflet, react-leaflet, Vitest, `npm test`)
+- `README.md`, `docs/api-contracts/API_CONTRACT_INDEX.md`
+
+### Verification
+- `cd frontend; npm test` -> 4 files, 23 tests, 23 passed, 0 failed.
+- `cd frontend; npm run build` -> passed (`vite build`, 1681 modules).
+- Live backend + MySQL: health `UP`.
+- Real API optimization with Photon/OSRM fallback: origin `Nadaprabhu Kempegowda Station, Majestic`, entered stops `Davanagere, Mysuru`, priority `MIN_DISTANCE`. Returned `EXACT_HELD_KARP`, order `Mysuru -> Davanagere`, 442,274 m, 21,403.6 s, 29.485 L, INR 3,007.46, 5,357 polyline points, provider `osrm-fallback`.
+- Walking request returned 139,063.1 m with `fuelAssumptions.applicable=false` and null fuel/cost.
+- Browser check at 1440x1000 and 390x844: autocomplete, command bar fill, optimize, map markers/polyline, walking mode, stale banner. No console errors except the expected unauthenticated `/users/me` 401 before login.
+- Temporary verification users were deleted after testing; existing users untouched.
+
+### Known limitations
+- OSM public tiles are for light development use. A compliant tile provider is needed before public traffic.
+- No safety, traffic or live fuel-price data exists, so none are shown or claimed.
+- Voice needs a browser with the Web Speech API (Chromium-based browsers). Typed commands work everywhere.
+- `explanation` stays `null` until Phase 5.
+
+## Session 4 handoff (Nominatim/Overpass search, scrolling, voice actions)
+### Completed
+- Added `NominatimGeocodingProvider` (real OSM search + reverse geocode, India restricted, Karnataka viewbox bias, 1 request/second throttle, service cache) and `OverpassPoiProvider` (named OSM streets/shops/hospitals/colleges/markets/bus stands inside Karnataka).
+- Geocoding chain is now Geoapify (when keyed) -> Nominatim -> Photon. When a query names a place or point of interest and returns fewer matches than requested, Overpass results are merged and deduplicated. No invented places; provider failures fall through.
+- Nominatim results are ranked Karnataka-first, then exact-name match, then usable locality (city/town/village/road/landmark) before administrative boundary centroids, then place rank and importance. `Davanagere` now returns the city centre first instead of the district centroid.
+- Added `NOMINATIM_BASE_URL` and `OVERPASS_BASE_URL` configuration (see `.env.example`). Updated planner notices and map attribution to name OpenStreetMap Nominatim and OSRM.
+- Removed the desktop `html, body, #root { height: 100%; overflow: hidden }` layout lock. Home, planner, auth and profile pages now scroll normally; the planner page measured 3741 px tall on desktop and 3892 px on a 390 px viewport with no horizontal overflow.
+- Voice/typed commands: added `OPTIMIZE` intent (`optimize my route`, `find the fastest route`, `find the cheapest route`) that applies parsed fields and runs optimization immediately, and `REMOVE_LAST` intent (`remove the last destination`). `add <place>` appends a new stop instead of replacing the list. Landmark names with noise words are preserved.
+
+### Files created
+- `backend/src/main/java/com/routewise/route/provider/NominatimGeocodingProvider.java`
+- `backend/src/main/java/com/routewise/route/provider/OverpassPoiProvider.java`
+
+### Files modified
+- `backend/src/main/java/com/routewise/route/service/LocationSearchService.java`
+- `backend/src/main/java/com/routewise/route/service/RoutingGatewayService.java` (notices, provider status, attribution)
+- `backend/src/main/java/com/routewise/config/AppProperties.java`, `backend/src/main/resources/application.yml`, `.env.example`
+- `backend/src/test/java/com/routewise/route/provider/ProviderParsingAndFallbackTest.java` (5 new provider tests), `backend/src/test/java/com/routewise/route/optimization/OptimizationEngineTest.java` (constructor)
+- `frontend/src/styles/global.css` (scrolling), `frontend/src/utils/parsePlannerCommand.js`, `frontend/src/pages/planner/PlannerPage.jsx`, `frontend/src/components/planner/LocationAutocomplete.jsx`, `frontend/src/components/planner/VoiceCommandBar.jsx`, `frontend/src/tests/parsePlannerCommand.test.js`
+- `README.md`, `docs/api-contracts/ROUTES_API.md`, `PROJECT_STATUS.md`
+
+### Verification
+- `cd backend; mvn test` -> 33 tests, 33 passed, 0 failed.
+- `cd frontend; npm test` -> 27 tests, 27 passed; `npm run build` -> passed.
+- Live backend (8081) + MySQL: `GET /routes/config` reports geocoding `nominatim` and notices the keyless OSM/OSRM services.
+- Real autocomplete: Davangere (city centre first, 14.466/75.921), Ranebennur (14.617/75.634), Harihar, Honnali, Byadgi, and Bapuji College queries returned real Nominatim results.
+- Real optimization (CAR, Davanagere -> Harihar -> Ranebennur): `EXACT_HELD_KARP`, 53.1 km, 49 min, 3.54 L, INR 361, 19.8 km and 17 min saved versus entered order, OSRM polyline rendered on OSM tiles.
+- Browser at 1440x900 and 390x844: login -> planner, autocomplete selection, typed command `add Ranebennur and Harihar`, optimize, numbered markers and road line, `remove the last destination`, `find the cheapest route` (auto-optimize with MIN_COST), walking mode hides fuel/cost and disables fuel/cost priorities. No console errors other than the expected unauthenticated `/users/me` 401 before login.
+
+### Known limitations
+- Public Nominatim/Overpass/OSRM services are shared demo infrastructure. They are cached and throttled here, but production traffic needs a hosted geocoder/router or a Geoapify key.
+- Overpass enrichment only covers Karnataka and only runs when the address search returns fewer matches than requested.
+- OSM public map tiles remain suitable for light development use only.
+- Web Speech API voice input needs a Chromium-based browser; typed commands work everywhere.
+
 ## NEXT
-**Module 3: Route planner frontend**
-Backend route planning/optimization is ready. Next: planner input UI (origin, multi-destination add/remove/reorder, `CAR`/`BIKE`/`WALKING`, objective selector), aligned with `docs/api-contracts/ROUTES_API.md`, plus client-side validation. Do not start before backend tests pass (they now pass).
+**Phase 5: assistant and explanation backend**
+Define `/api/v1/assistant/**` contract, then add LLM explanation with a deterministic template fallback. After that, journeys/history persistence (`/api/v1/journeys/**`) for the dashboard. Do not change the Phase 4 contract fields without a documented decision.
 
 ## Decisions confirmed
 - MySQL schema/database: `routewise_db` verified live on MySQL 8.0 (`routewise_user`@`localhost`), preserving all pre-existing tables and user rows.

@@ -9,6 +9,7 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { ModulePreviewPage } from './pages/auth/ModulePreviewPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
+import { PlannerPage } from './pages/planner/PlannerPage';
 import { useBackendHealth } from './hooks/useBackendHealth';
 
 function DevDiagnosticsPage() {
@@ -60,6 +61,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/planner"
+          element={
+            <ProtectedRoute>
+              <PlannerPage />
             </ProtectedRoute>
           }
         />

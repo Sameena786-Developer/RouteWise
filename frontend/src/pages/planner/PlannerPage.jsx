@@ -1,0 +1,468 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertTriangle, Loader2, RefreshCw, Route, TriangleAlert } from 'lucide-react';
+import { useRouteConfig } from '../../hooks/useRouteConfig';
+import { useVoiceCommand } from '../../hooks/useVoiceCommand';
+import { autocompleteLocations } from '../../services/geocoding/geocodingService';
+import { buildOptimizePayload, optimizeRoute } from '../../services/routes/routeService';
+import {
+  moveItem,
+  resolvePriorityForVehicle,
+  validatePlannerInput,
+} from '../../utils/plannerValidation';
+import { parsePlannerCommand } from '../../utils/parsePlannerCommand';
+import { PlannerForm } from '../../components/planner/PlannerForm';
+import { VoiceCommandBar } from '../../components/planner/VoiceCommandBar';
+import { ResultsPanel } from '../../components/planner/ResultsPanel';
+import { RouteMap } from '../../components/maps/RouteMap';
+import '../planner/PlannerPage.css';
+
+const ERROR_GUIDANCE = {
+  UNAUTHORIZED: 'Your session expired. Sign in again to plan a route.',
+  VALIDATION_ERROR: 'Check the highlighted fields and try again.',
+  UNROUTABLE_LOCATION:
+    'One stop cannot be reached by road. Choose a nearby place or remove the stop.',
+  PROVIDER_RATE_LIMITED: 'The route service is busy. Wait a moment, then try again.',
+  PROVIDER_UNAVAILABLE: 'The route service is not reachable. Try again later.',
+  PROVIDER_TIMEOUT: 'The route service timed out. Try again.',
+  TIMEOUT: 'The request timed out. Try again.',
+  NETWORK_ERROR: 'Cannot connect right now. Check your connection and try again.',
+};
+
+export function PlannerPage() {
+  const navigate = useNavigate();
+  const { config, status: configStatus, error: configError, retry: retryConfig } = useRouteConfig();
+  const voice = useVoiceCommand();
+
+  const [origin, setOrigin] = useState(null);
+  const [destinations, setDestinations] = useState([{ id: 1, location: null }]);
+  const [vehicleType, setVehicleType] = useState(null);
+  const [priority, setPriority] = useState(null);
+  const [roundTrip, setRoundTrip] = useState(false);
+
+  const [result, setResult] = useState(null);
+  const [resultStale, setResultStale] = useState(false);
+  const [status, setStatus] = useState('idle');
+  const [error, setError] = useState(null);
+  const [errors, setErrors] = useState([]);
+  const [voiceMessage, setVoiceMessage] = useState('');
+  const [unresolved, setUnresolved] = useState([]);
+
+  const initialisedRef = useRef(false);
+  const nextStopIdRef = useRef(2);
+
+  useEffect(() => {
+    if (!config || initialisedRef.current) {
+      return;
+    }
+    initialisedRef.current = true;
+    const vehicles = config.vehicles ?? [];
+    const priorities = config.priorities ?? [];
+    const preferredVehicle = vehicles.find((item) => item.id === 'CAR')?.id ?? vehicles[0]?.id ?? null;
+    const preferredPriority =
+      priorities.find((item) => item.id === 'MIN_DISTANCE')?.id ?? priorities[0]?.id ?? null;
+    setVehicleType(preferredVehicle);
+    setPriority(preferredPriority);
+  }, [config]);
+
+  const limits = config?.limits;
+
+  function markStale() {
+    setResultStale((prev) => prev || Boolean(result));
+  }
+
+  function handleOriginSelect(suggestion) {
+    setOrigin(suggestion);
+    setErrors((prev) => prev.filter((item) => item.field !== 'origin'));
+    markStale();
+  }
+
+  function handleOriginClear() {
+    setOrigin(null);
+    markStale();
+  }
+
+  function handleDestinationSelect(id, suggestion) {
+    setDestinations((prev) =>
+      prev.map((stop) => (stop.id === id ? { ...stop, location: suggestion } : stop))
+    );
+    setErrors((prev) => prev.filter((item) => !item.field.startsWith('destination-')));
+    markStale();
+  }
+
+  function handleDestinationClear(id) {
+    setDestinations((prev) =>
+      prev.map((stop) => (stop.id === id ? { ...stop, location: null } : stop))
+    );
+    markStale();
+  }
+
+  function handleAddDestination() {
+    const max = limits?.maxDestinations ?? 25;
+    if (destinations.length >= max) {
+      return;
+    }
+    setDestinations((prev) => [...prev, { id: nextStopIdRef.current++, location: null }]);
+    markStale();
+  }
+
+  function handleRemoveDestination(id) {
+    if (destinations.length <= 1) {
+      return;
+    }
+    setDestinations((prev) => prev.filter((stop) => stop.id !== id));
+    markStale();
+  }
+
+  function handleMoveDestination(fromIndex, toIndex) {
+    setDestinations((prev) => moveItem(prev, fromIndex, toIndex));
+    markStale();
+  }
+
+  function handleVehicleChange(nextVehicle) {
+    setVehicleType(nextVehicle);
+    setPriority((prev) => resolvePriorityForVehicle(nextVehicle, prev, config?.priorities ?? []));
+    markStale();
+  }
+
+  function handlePriorityChange(nextPriority) {
+    setPriority(nextPriority);
+    markStale();
+  }
+
+  function handleRoundTripChange(nextRoundTrip) {
+    setRoundTrip(nextRoundTrip);
+    markStale();
+  }
+
+  async function handleOptimize(overrides = {}) {
+    if (!config) {
+      return;
+    }
+    const effectiveOrigin = overrides.origin !== undefined ? overrides.origin : origin;
+    const effectiveDestinations =
+      overrides.destinations !== undefined ? overrides.destinations : destinations;
+    const effectiveVehicleType =
+      overrides.vehicleType !== undefined ? overrides.vehicleType : vehicleType;
+    const effectivePriority =
+      overrides.priority !== undefined ? overrides.priority : priority;
+    const effectiveRoundTrip =
+      overrides.roundTrip !== undefined ? overrides.roundTrip : roundTrip;
+
+    const stopLocations = effectiveDestinations.map((stop) => stop.location ?? null);
+    const { valid, errors: nextErrors } = validatePlannerInput({
+      origin: effectiveOrigin,
+      destinations: stopLocations,
+      vehicleType: effectiveVehicleType,
+      priority: effectivePriority,
+      limits: config.limits,
+    });
+    setErrors(nextErrors);
+    if (!valid) {
+      setStatus(result ? 'success' : 'idle');
+      setError(null);
+      return;
+    }
+
+    setStatus('loading');
+    setError(null);
+    try {
+      const payload = buildOptimizePayload({
+        origin: effectiveOrigin,
+        destinations: stopLocations,
+        vehicleType: effectiveVehicleType,
+        priority: effectivePriority,
+        roundTrip: effectiveRoundTrip,
+      });
+      const data = await optimizeRoute(payload);
+      if (!data) {
+        throw Object.assign(new Error('No route was returned. Try again.'), {
+          code: 'EMPTY_RESPONSE',
+        });
+      }
+      setResult(data);
+      setResultStale(false);
+      setStatus('success');
+    } catch (err) {
+      if (err?.status === 401) {
+        navigate('/login', { replace: true, state: { from: '/planner' } });
+        return;
+      }
+      setStatus('error');
+      setError({
+        message: err?.message || 'Route optimization failed',
+        code: err?.code || 'ERROR',
+        details: Array.isArray(err?.details) ? err.details : [],
+      });
+    }
+  }
+
+  async function resolveLocationText(text) {
+    const suggestions = await autocompleteLocations(text, { limit: 1 });
+    return suggestions[0] ?? null;
+  }
+
+  async function handleVoiceApply(text) {
+    if (!config) {
+      return;
+    }
+    const parsed = parsePlannerCommand(text);
+
+    if (parsed.intent === 'REMOVE_LAST') {
+      setUnresolved([]);
+      if (destinations.length <= 1) {
+        setVoiceMessage('A route needs at least one destination, so the last stop was kept.');
+      } else {
+        setDestinations((prev) => prev.slice(0, -1));
+        setVoiceMessage('Removed the last destination. Review the fields, then optimize.');
+        markStale();
+      }
+      return;
+    }
+
+    const applied = [];
+    const missing = [];
+    let nextVehicle = vehicleType;
+    let nextOrigin = origin;
+    let nextDestinations = destinations;
+
+    if (parsed.vehicleType) {
+      nextVehicle = parsed.vehicleType;
+      applied.push(`mode ${nextVehicle}`);
+    }
+    const appliedPriority = parsed.priority
+      ? parsed.priority
+      : resolvePriorityForVehicle(nextVehicle, priority, config.priorities ?? []);
+    const safePriority = resolvePriorityForVehicle(
+      nextVehicle,
+      appliedPriority,
+      config.priorities ?? []
+    );
+    if (parsed.priority) {
+      applied.push(`priority ${safePriority}`);
+    }
+
+    if (parsed.originText) {
+      try {
+        const found = await resolveLocationText(parsed.originText);
+        if (found) {
+          nextOrigin = found;
+          applied.push(`start ${found.label}`);
+        } else {
+          missing.push(parsed.originText);
+        }
+      } catch {
+        missing.push(parsed.originText);
+      }
+    }
+
+    const foundStops = [];
+    for (const stopText of parsed.destinationTexts) {
+      try {
+        const found = await resolveLocationText(stopText);
+        if (found) {
+          foundStops.push(found);
+        } else {
+          missing.push(stopText);
+        }
+      } catch {
+        missing.push(stopText);
+      }
+    }
+    if (foundStops.length > 0) {
+      const isAddCommand = /\badd\b/i.test(parsed.raw) && destinations.some((stop) => stop.location);
+      if (isAddCommand) {
+        const existing = new Set(
+          destinations
+            .filter((stop) => stop.location)
+            .map((stop) => `${stop.location.label}|${stop.location.latitude}`.toLowerCase())
+        );
+        const additions = foundStops
+          .filter((location) => !existing.has(`${location.label}|${location.latitude}`.toLowerCase()))
+          .map((location) => ({ id: nextStopIdRef.current++, location }));
+        if (additions.length > 0) {
+          nextDestinations = [...destinations, ...additions];
+          applied.push(`${additions.length} new stop${additions.length === 1 ? '' : 's'} added`);
+        }
+      } else {
+        nextDestinations = foundStops.map((location) => ({
+          id: nextStopIdRef.current++,
+          location,
+        }));
+        applied.push(`${foundStops.length} stop${foundStops.length === 1 ? '' : 's'}`);
+      }
+    }
+
+    setVehicleType(nextVehicle);
+    setPriority(safePriority);
+    setOrigin(nextOrigin);
+    setDestinations(nextDestinations);
+    setUnresolved(missing);
+
+    if (parsed.intent === 'OPTIMIZE') {
+      setVoiceMessage(
+        applied.length > 0
+          ? `Applied: ${applied.join(', ')}. Optimizing now.`
+          : 'Optimizing with the current inputs.'
+      );
+      await handleOptimize({
+        origin: nextOrigin,
+        destinations: nextDestinations,
+        vehicleType: nextVehicle,
+        priority: safePriority,
+      });
+      return;
+    }
+
+    setVoiceMessage(
+      applied.length > 0
+        ? `Applied: ${applied.join(', ')}. Review the fields, then optimize.`
+        : 'No route fields were found in that command.'
+    );
+    markStale();
+  }
+
+  const guidance = error ? ERROR_GUIDANCE[error.code] : null;
+
+  return (
+    <section className="rw-planner-page">
+      <div className="container rw-planner-page__inner">
+        <header className="rw-planner-page__header animate-enter">
+          <span className="rw-planner-page__kicker">
+            <Route size={14} aria-hidden="true" />
+            Delivery route planner
+          </span>
+          <h1>Plan the best order for your stops</h1>
+          <p>Add your start and delivery stops, choose a vehicle, then optimize the route.</p>
+        </header>
+
+        {configStatus === 'loading' && (
+          <div className="rw-planner-state" role="status">
+            <Loader2 size={20} className="rw-spin" aria-hidden="true" />
+            <span>Loading planner…</span>
+          </div>
+        )}
+
+        {configStatus === 'error' && (
+          <div className="rw-planner-state rw-planner-state--error" role="alert">
+            <AlertTriangle size={20} aria-hidden="true" />
+            <div>
+              <strong>The planner is unavailable.</strong>
+              <p>{configError}</p>
+            </div>
+            <button type="button" className="btn btn-secondary" onClick={retryConfig}>
+              <RefreshCw size={14} aria-hidden="true" />
+              Retry
+            </button>
+          </div>
+        )}
+
+        {config && (
+          <>
+          <div className="rw-planner-page__grid">
+            <aside className="rw-planner-page__panel">
+              <VoiceCommandBar
+                supported={voice.supported}
+                listening={voice.listening}
+                transcript={voice.transcript}
+                error={voice.error}
+                disabled={status === 'loading'}
+                onStart={voice.start}
+                onStop={voice.stop}
+                onApply={handleVoiceApply}
+                applyMessage={voiceMessage}
+                unresolved={unresolved}
+              />
+
+              <PlannerForm
+                config={config}
+                origin={origin}
+                onOriginSelect={handleOriginSelect}
+                onOriginClear={handleOriginClear}
+                destinations={destinations}
+                onDestinationSelect={handleDestinationSelect}
+                onDestinationClear={handleDestinationClear}
+                onAddDestination={handleAddDestination}
+                onRemoveDestination={handleRemoveDestination}
+                onMoveDestination={handleMoveDestination}
+                vehicleType={vehicleType}
+                onVehicleChange={handleVehicleChange}
+                priority={priority}
+                onPriorityChange={handlePriorityChange}
+                roundTrip={roundTrip}
+                onRoundTripChange={handleRoundTripChange}
+                errors={errors}
+                disabled={status === 'loading'}
+                loading={status === 'loading'}
+                onSubmit={handleOptimize}
+              />
+            </aside>
+
+            <div className="rw-planner-page__map-card">
+              <RouteMap
+                result={result}
+                walking={result?.optimizationInfo?.vehicleType === 'WALKING'}
+              />
+            </div>
+          </div>
+
+          <div className="rw-planner-page__results-area">
+              {status === 'error' && error && (
+                <div className="rw-alert" role="alert">
+                  <TriangleAlert size={18} aria-hidden="true" />
+                  <div className="rw-alert__body">
+                    <strong>Route optimization failed</strong>
+                    <p>{error.message}</p>
+                    {guidance && <p className="rw-alert__guidance">{guidance}</p>}
+                    {error.details.length > 0 && (
+                      <ul className="rw-alert__details">
+                        {error.details.map((detail) => (
+                          <li key={typeof detail === 'string' ? detail : JSON.stringify(detail)}>
+                            {typeof detail === 'string' ? detail : detail.message || JSON.stringify(detail)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <button type="button" className="btn btn-secondary" onClick={() => handleOptimize()}>
+                      <RefreshCw size={14} aria-hidden="true" />
+                      Try again
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {resultStale && result && (
+                <div className="rw-alert rw-alert--stale">
+                  <TriangleAlert size={18} aria-hidden="true" />
+                  <div className="rw-alert__body">
+                    <strong>This result is out of date</strong>
+                    <p>
+                      You changed the route inputs. The map and metrics below belong to the earlier
+                      inputs.
+                    </p>
+                    <button type="button" className="btn btn-secondary" onClick={() => handleOptimize()}>
+                      Optimize again
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {status === 'loading' && (
+                <div className="rw-planner-state" role="status">
+                  <Loader2 size={20} className="rw-spin" aria-hidden="true" />
+                  <span>Fetching road distances and optimizing the order…</span>
+                </div>
+              )}
+
+              <ResultsPanel result={result} config={config} />
+          </div>
+          </>
+        )}
+
+        <p className="rw-planner-page__back">
+          <Link to="/">Back to home</Link>
+        </p>
+      </div>
+    </section>
+  );
+}

@@ -37,6 +37,8 @@ class ProviderParsingAndFallbackTest {
                         geoapifyKey,
                         "https://api.geoapify.com",
                         "https://photon.komoot.io",
+                        "https://nominatim.openstreetmap.org",
+                        "https://overpass-api.de/api/interpreter",
                         "https://router.project-osrm.org",
                         2000,
                         4000,
@@ -218,7 +220,13 @@ class ProviderParsingAndFallbackTest {
         );
         when(fallback.autocomplete("Davanagere", 6)).thenReturn(List.of(expected));
 
-        LocationSearchService service = new LocationSearchService(primary, fallback, testProperties("key"));
+        NominatimGeocodingProvider nominatim = mock(NominatimGeocodingProvider.class);
+        OverpassPoiProvider overpass = mock(OverpassPoiProvider.class);
+        when(nominatim.isAvailable()).thenReturn(false);
+        when(overpass.isAvailable()).thenReturn(false);
+
+        LocationSearchService service =
+                new LocationSearchService(primary, nominatim, overpass, fallback, testProperties("key"));
         List<LocationSuggestionDto> first = service.autocomplete("Davanagere", 6);
         List<LocationSuggestionDto> second = service.autocomplete("Davanagere", 6);
 
@@ -226,6 +234,136 @@ class ProviderParsingAndFallbackTest {
         assertTrue(first.get(0).fallback());
         assertEquals(first, second);
         verify(fallback, times(1)).autocomplete("Davanagere", 6);
+    }
+
+    @Test
+    void nominatimParsingKeepsRealIndianPlacesAndKarnatakaFirst() throws Exception {
+        NominatimGeocodingProvider provider =
+                new NominatimGeocodingProvider(RestClient.create(), testProperties(""));
+        String json = """
+                [
+                  {
+                    "place_id": 11,
+                    "lat": "18.5204",
+                    "lon": "73.8567",
+                    "display_name": "Pune, Maharashtra, India",
+                    "name": "Pune",
+                    "address": { "city": "Pune", "state": "Maharashtra", "country_code": "in" }
+                  },
+                  {
+                    "place_id": 22,
+                    "lat": "14.4644",
+                    "lon": "75.9218",
+                    "display_name": "Davanagere, Karnataka, India",
+                    "name": "Davanagere",
+                    "address": { "city": "Davanagere", "state": "Karnataka", "country_code": "in" }
+                  },
+                  {
+                    "place_id": 33,
+                    "lat": "48.8566",
+                    "lon": "2.3522",
+                    "display_name": "Paris, France",
+                    "name": "Paris",
+                    "address": { "city": "Paris", "country_code": "fr" }
+                  }
+                ]
+                """;
+        List<LocationSuggestionDto> suggestions =
+                provider.parseResults(objectMapper.readTree(json), 6);
+
+        assertEquals(2, suggestions.size());
+        assertEquals("Davanagere", suggestions.get(0).label());
+        assertTrue(suggestions.get(0).inKarnataka());
+        assertEquals("nominatim", suggestions.get(0).provider());
+        assertEquals("Pune", suggestions.get(1).label());
+    }
+
+    @Test
+    void nominatimReverseParsesSingleObjectResponse() throws Exception {
+        NominatimGeocodingProvider provider =
+                new NominatimGeocodingProvider(RestClient.create(), testProperties(""));
+        String json = """
+                {
+                  "place_id": 44,
+                  "lat": "14.4426",
+                  "lon": "75.9191",
+                  "display_name": "PJ Extension, Davanagere, Karnataka, India",
+                  "name": "PJ Extension",
+                  "address": {
+                    "suburb": "PJ Extension",
+                    "city": "Davanagere",
+                    "state": "Karnataka",
+                    "country_code": "in"
+                  }
+                }
+                """;
+        List<LocationSuggestionDto> suggestions =
+                provider.parseResults(objectMapper.readTree(json), 1);
+        assertEquals(1, suggestions.size());
+        assertEquals("PJ Extension", suggestions.get(0).label());
+        assertTrue(suggestions.get(0).inKarnataka());
+    }
+
+    @Test
+    void overpassParsingBuildsSuggestionsForNamedPlaces() throws Exception {
+        OverpassPoiProvider provider =
+                new OverpassPoiProvider(RestClient.create(), testProperties(""));
+        String json = """
+                {
+                  "elements": [
+                    {
+                      "type": "node",
+                      "id": 501,
+                      "lat": 14.4662,
+                      "lon": 75.9245,
+                      "tags": { "name": "Bapuji College", "amenity": "college", "addr:city": "Davanagere" }
+                    },
+                    {
+                      "type": "way",
+                      "id": 502,
+                      "center": { "lat": 14.6211, "lon": 75.6217 },
+                      "tags": { "name": "Ranebennur Bus Stand", "amenity": "bus_station", "addr:city": "Ranebennur" }
+                    }
+                  ]
+                }
+                """;
+        List<LocationSuggestionDto> suggestions =
+                provider.parseElements(objectMapper.readTree(json), 6);
+
+        assertEquals(2, suggestions.size());
+        assertEquals("Bapuji College", suggestions.get(0).label());
+        assertEquals("osm:node:501", suggestions.get(0).placeId());
+        assertTrue(suggestions.get(0).inKarnataka());
+        assertEquals("Ranebennur Bus Stand", suggestions.get(1).label());
+        assertTrue(suggestions.get(1).formattedAddress().contains("Ranebennur"));
+    }
+
+    @Test
+    void locationSearchUsesNominatimWhenGeoapifyIsUnconfigured() {
+        GeoapifyGeocodingProvider primary = mock(GeoapifyGeocodingProvider.class);
+        NominatimGeocodingProvider nominatim = mock(NominatimGeocodingProvider.class);
+        OverpassPoiProvider overpass = mock(OverpassPoiProvider.class);
+        PhotonGeocodingProvider photon = mock(PhotonGeocodingProvider.class);
+
+        when(primary.isAvailable()).thenReturn(false);
+        when(nominatim.isAvailable()).thenReturn(true);
+        when(overpass.isAvailable()).thenReturn(false);
+
+        LocationSuggestionDto davanagere = new LocationSuggestionDto(
+                "nominatim:22", "Davanagere", "Davanagere, Karnataka, India",
+                "Davanagere", "Davanagere", "Karnataka", "IN",
+                14.4644, 75.9218, true, "nominatim", false
+        );
+        when(nominatim.autocomplete("Davanagere", 6)).thenReturn(List.of(davanagere));
+
+        LocationSearchService service =
+                new LocationSearchService(primary, nominatim, overpass, photon, testProperties(""));
+        List<LocationSuggestionDto> results = service.autocomplete("Davanagere", 6);
+
+        assertEquals(1, results.size());
+        assertEquals("nominatim", results.get(0).provider());
+        verify(nominatim, times(1)).autocomplete("Davanagere", 6);
+        verify(photon, times(0)).autocomplete("Davanagere", 6);
     }
 
     @Test

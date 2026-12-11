@@ -15,6 +15,11 @@ This index is the source of truth for endpoint contracts. Before coding an endpo
   - `GET /api/v1/locations/reverse` — [ROUTES_API.md](./ROUTES_API.md)
   - `POST /api/v1/routes/optimize` — [ROUTES_API.md](./ROUTES_API.md)
 
+## Frontend consumers
+- `/planner` (protected) uses `GET /routes/config`, `GET /locations/autocomplete`, `GET /locations/reverse` and `POST /routes/optimize`.
+- Request service: `frontend/src/services/routes/routeService.js`. Geocoding service: `frontend/src/services/geocoding/geocodingService.js`.
+- The frontend sends only documented DTO fields and draws map geometry only from `data.fullPolyline`.
+
 ## Planned API groups (not implemented yet)
 - Journeys/history: `/api/v1/journeys/**`
 - Assistant: `/api/v1/assistant/**`

@@ -1,0 +1,134 @@
+import React from 'react';
+import { Loader2, Route } from 'lucide-react';
+import { LocationAutocomplete } from './LocationAutocomplete';
+import { DestinationList } from './DestinationList';
+import { VehicleSelector } from './VehicleSelector';
+import { PrioritySelector } from './PrioritySelector';
+import './PlannerForm.css';
+
+/**
+ * Planner input form. Every stop must come from a real autocomplete suggestion.
+ */
+export function PlannerForm({
+  config,
+  origin,
+  onOriginSelect,
+  onOriginClear,
+  destinations,
+  onDestinationSelect,
+  onDestinationClear,
+  onAddDestination,
+  onRemoveDestination,
+  onMoveDestination,
+  vehicleType,
+  onVehicleChange,
+  priority,
+  onPriorityChange,
+  roundTrip,
+  onRoundTripChange,
+  errors,
+  disabled,
+  loading,
+  onSubmit,
+}) {
+  const limits = config.limits;
+  const originError = errors.find((item) => item.field === 'origin')?.message;
+  const vehicleError = errors.find((item) => item.field === 'vehicleType')?.message;
+  const priorityError = errors.find((item) => item.field === 'priority')?.message;
+
+  return (
+    <form
+      className="rw-planner-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+      noValidate
+    >
+      <div className="rw-planner-form__section">
+        <div className="rw-planner-form__heading">
+          <span className="rw-planner-form__step">1</span>
+          <h2>Route stops</h2>
+        </div>
+
+        <LocationAutocomplete
+          id="planner-origin"
+          label="Starting location"
+          placeholder="Search where the run starts"
+          value={origin}
+          onSelect={onOriginSelect}
+          onClear={onOriginClear}
+          minQueryLength={limits.minQueryLength}
+          disabled={disabled}
+          fieldError={originError}
+        />
+
+        <DestinationList
+          destinations={destinations}
+          maxDestinations={limits.maxDestinations}
+          minQueryLength={limits.minQueryLength}
+          errors={errors}
+          disabled={disabled}
+          onSelect={onDestinationSelect}
+          onClear={onDestinationClear}
+          onAdd={onAddDestination}
+          onRemove={onRemoveDestination}
+          onMove={onMoveDestination}
+        />
+
+        <label className="rw-checkbox">
+          <input
+            type="checkbox"
+            checked={roundTrip}
+            onChange={(event) => onRoundTripChange(event.target.checked)}
+            disabled={disabled}
+          />
+          <span>Return to the starting location after the last stop</span>
+        </label>
+      </div>
+
+      <div className="rw-planner-form__section">
+        <div className="rw-planner-form__heading">
+          <span className="rw-planner-form__step">2</span>
+          <h2>Vehicle</h2>
+        </div>
+        <VehicleSelector
+          vehicles={config.vehicles}
+          value={vehicleType}
+          onChange={onVehicleChange}
+          disabled={disabled}
+          fieldError={vehicleError}
+        />
+      </div>
+
+      <div className="rw-planner-form__section">
+        <div className="rw-planner-form__heading">
+          <span className="rw-planner-form__step">3</span>
+          <h2>Priority</h2>
+        </div>
+        <PrioritySelector
+          priorities={config.priorities}
+          value={priority}
+          onChange={onPriorityChange}
+          vehicleType={vehicleType}
+          disabled={disabled}
+        />
+        {priorityError && <p className="rw-field__error">{priorityError}</p>}
+      </div>
+
+      <button type="submit" className="btn btn-primary rw-planner-form__submit" disabled={disabled || loading}>
+        {loading ? (
+          <>
+            <Loader2 size={16} className="rw-spin" aria-hidden="true" />
+            Optimizing route…
+          </>
+        ) : (
+          <>
+            <Route size={16} aria-hidden="true" />
+            Optimize route
+          </>
+        )}
+      </button>
+    </form>
+  );
+}

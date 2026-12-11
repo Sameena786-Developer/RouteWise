@@ -99,8 +99,8 @@ export function ProfilePage() {
               <Home size={14} aria-hidden="true" />
               Back to Home
             </Link>
-            <Link to="/planner-preview" className="btn btn-primary">
-              Route Planner Preview
+            <Link to="/planner" className="btn btn-primary">
+              Open Route Planner
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>

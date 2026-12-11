@@ -143,7 +143,7 @@ public class RoutingGatewayService {
 
         List<String> notices = new ArrayList<>();
         if (!geoapifyReady) {
-            notices.add("GEOAPIFY_API_KEY is not configured; using keyless Photon + OSRM development fallback.");
+            notices.add("GEOAPIFY_API_KEY is not configured; using OpenStreetMap Nominatim and OSRM public services with caching and rate limiting.");
         }
         if (!llmConfigured) {
             notices.add("GEMINI_API_KEY is not configured; using deterministic template route explanations.");
@@ -158,7 +158,7 @@ public class RoutingGatewayService {
                         "Fuel consumption and cost are estimates based on configurable vehicle efficiency and static fuel price defaults, not live fuel prices."
                 ),
                 new RouteConfigResponse.ProviderStatus(
-                        geoapifyReady ? "geoapify" : "photon-fallback",
+                        geoapifyReady ? "geoapify" : "nominatim",
                         geoapifyReady ? "geoapify" : "osrm-fallback",
                         geoapifyReady,
                         !geoapifyReady,
@@ -172,8 +172,9 @@ public class RoutingGatewayService {
                         EXACT_HELD_KARP_THRESHOLD,
                         MAX_MATRIX_ELEMENTS
                 ),
-                "Map tiles © OpenStreetMap contributors & CARTO | Routing via "
-                        + (geoapifyReady ? "Geoapify" : "Photon/OSRM demo fallback")
+                "Map tiles © OpenStreetMap contributors | Geocoding via "
+                        + (geoapifyReady ? "Geoapify" : "OpenStreetMap Nominatim")
+                        + " | Routing via " + (geoapifyReady ? "Geoapify" : "OSRM")
         );
     }
 

@@ -66,6 +66,14 @@ export function Navbar({ activePanel, onOpenPanel }) {
           >
             About
           </button>
+          {isAuthenticated && (
+            <Link
+              to="/planner"
+              className={`rw-navbar__link ${location.pathname === '/planner' ? 'is-active' : ''}`}
+            >
+              Plan route
+            </Link>
+          )}
         </nav>
 
         <div className="rw-navbar__actions">
@@ -133,6 +141,11 @@ export function Navbar({ activePanel, onOpenPanel }) {
               >
                 About
               </button>
+              {isAuthenticated && (
+                <Link to="/planner" className="rw-mobile-menu__link">
+                  Plan route
+                </Link>
+              )}
             </nav>
             <div className="rw-mobile-menu__actions">
               {isAuthenticated ? (

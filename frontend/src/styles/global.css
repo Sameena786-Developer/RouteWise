@@ -193,3 +193,48 @@ svg {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== Theme refinements (cream page, navy panels) ===== */
+body {
+  background:
+    radial-gradient(1100px 600px at 100% 0%, rgba(232, 130, 46, 0.1), transparent 60%),
+    var(--color-bg);
+}
+
+h1, h2, h3 { letter-spacing: -0.035em; }
+
+.rw-navbar {
+  background-color: #163A37;
+  border-bottom-color: rgba(232, 130, 46, 0.35);
+}
+
+.btn { font-weight: 600; }
+.btn-secondary:hover,
+.btn-navy,
+.btn-ghost:hover { background-color: var(--hover-tint); }
+.btn-navy:hover { background-color: var(--hover-tint); filter: brightness(1.1); }
+
+.rw-home__title { color: var(--color-text-primary); }
+.rw-home__ambient::after {
+  background: radial-gradient(circle, rgba(28, 128, 116, 0.18), rgba(28, 128, 116, 0) 68%);
+}
+
+.rw-field__input:hover { border-color: rgba(22, 58, 55, 0.35); }
+.rw-strength__bar { background: rgba(22, 58, 55, 0.12); }
+.rw-auth-aside { background: linear-gradient(160deg, #1B4643 0%, #11312F 100%); }
+
+/* ===== Normal page scrolling =====
+   The page must never be locked to one screen height. Each page keeps its own
+   minimum height, and every section, result and footer stays reachable. */
+@media (min-width: 900px) {
+  .rw-home__inner { padding-block: 1.5rem 2rem; }
+  .rw-home__visual { max-width: min(100%, 760px); justify-self: end; width: 100%; }
+
+  .rw-auth-aside { padding: 2rem clamp(2rem, 4vw, 3.5rem); gap: 1.25rem; }
+  .rw-auth-form-wrap { padding-block: 1.5rem; }
+  .rw-auth-form { gap: 0.8rem; margin-top: 1.1rem; }
+  .rw-field__input { height: 42px; }
+  .rw-auth-switch { margin-top: 1rem; }
+
+  .rw-profile-card { padding: 1.5rem 1.75rem; }
+}

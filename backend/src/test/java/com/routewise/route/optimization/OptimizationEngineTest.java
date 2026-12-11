@@ -32,7 +32,9 @@ class OptimizationEngineTest {
                 new AppProperties.Database("localhost", "3306", "routewise_test", "sa"),
                 new AppProperties.Security("test-secret-key-at-least-32-characters-long", 3600000, "rw_access_token", false),
                 new AppProperties.Providers("geoapify", "geoapify", "", "https://api.geoapify.com",
-                        "https://photon.komoot.io", "https://router.project-osrm.org", 2000, 4000, 300),
+                        "https://photon.komoot.io", "https://nominatim.openstreetmap.org",
+                        "https://overpass-api.de/api/interpreter",
+                        "https://router.project-osrm.org", 2000, 4000, 300),
                 new AppProperties.Fuel(102.0, 15.0, 45.0, 11.0),
                 new AppProperties.Llm("gemini", "", "gemini-2.5-flash", 2000)
         );

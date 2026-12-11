@@ -45,6 +45,8 @@ public record AppProperties(
             String geoapifyApiKey,
             String geoapifyBaseUrl,
             String photonBaseUrl,
+            String nominatimBaseUrl,
+            String overpassBaseUrl,
             String osrmBaseUrl,
             int connectTimeoutMs,
             int readTimeoutMs,

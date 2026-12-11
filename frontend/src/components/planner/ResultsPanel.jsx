@@ -1,0 +1,176 @@
+import React from 'react';
+import {
+  Clock,
+  Fuel,
+  IndianRupee,
+  Route,
+  TrendingDown,
+  Waypoints,
+} from 'lucide-react';
+import {
+  formatCurrency,
+  formatDistance,
+  formatDuration,
+  formatFuelLiters,
+  formatSigned,
+} from '../../utils/formatMetrics';
+import './ResultsPanel.css';
+
+function priorityLabel(config, id) {
+  return config?.priorities?.find((item) => item.id === id)?.label || id || '—';
+}
+
+function vehicleLabel(config, id) {
+  return config?.vehicles?.find((item) => item.id === id)?.label || id || '—';
+}
+
+function SummaryCard({ icon: Icon, label, value }) {
+  return (
+    <div className="rw-result-card">
+      <span className="rw-result-card__icon">
+        <Icon size={15} aria-hidden="true" />
+      </span>
+      <span className="rw-result-card__label">{label}</span>
+      <strong className="rw-result-card__value">{value}</strong>
+    </div>
+  );
+}
+
+/**
+ * Displays only values returned by the backend. Fuel and cost are hidden for walking.
+ */
+export function ResultsPanel({ result, config }) {
+  if (!result) {
+    return null;
+  }
+
+  const summary = result.summary ?? {};
+  const info = result.optimizationInfo ?? {};
+  const baseline = result.baselineComparison ?? {};
+  const walking = info.vehicleType === 'WALKING';
+  const stops = result.orderedStops ?? [];
+
+  const hasSavings =
+    Number.isFinite(baseline.distanceSavedMeters) && baseline.distanceSavedMeters > 0.5;
+
+  return (
+    <div className="rw-results animate-enter">
+      <div className="rw-results__status">
+        <h2 className="rw-results__title">Route results</h2>
+        <span className="rw-results__status-meta">
+          {vehicleLabel(config, info.vehicleType)} · {priorityLabel(config, info.priority)}
+          {info.roundTrip ? ' · returns to start' : ''}
+        </span>
+      </div>
+
+      <div className="rw-results__cards">
+        <SummaryCard
+          icon={Route}
+          label="Total distance"
+          value={formatDistance(summary.totalDistanceMeters)}
+        />
+        <SummaryCard
+          icon={Clock}
+          label="Travel time"
+          value={formatDuration(summary.totalDurationSeconds)}
+        />
+        {!walking && (
+          <>
+            <SummaryCard
+              icon={Fuel}
+              label="Fuel used"
+              value={formatFuelLiters(summary.estimatedFuelLiters)}
+            />
+            <SummaryCard
+              icon={IndianRupee}
+              label="Fuel cost"
+              value={formatCurrency(summary.estimatedCostInr)}
+            />
+          </>
+        )}
+      </div>
+
+      {walking && (
+        <p className="rw-results__inline-note">
+          Walking mode does not use fuel, so fuel and cost are not shown.
+        </p>
+      )}
+
+      <section className="rw-results__section">
+        <h3 className="rw-results__heading">
+          <Waypoints size={16} aria-hidden="true" />
+          Optimized stop sequence
+        </h3>
+        <ol className="rw-sequence">
+          {result.origin && (
+            <li className="rw-sequence__item rw-sequence__item--origin">
+              <span className="rw-sequence__marker">S</span>
+              <div className="rw-sequence__body">
+                <strong>{result.origin.label}</strong>
+                <span className="rw-sequence__detail">Starting location</span>
+              </div>
+            </li>
+          )}
+
+          {stops.map((stop) => (
+            <li
+              className="rw-sequence__item"
+              key={`${stop.visitOrder}-${stop.location?.placeId || stop.location?.label}`}
+            >
+              <span className="rw-sequence__marker rw-sequence__marker--stop">{stop.visitOrder}</span>
+              <div className="rw-sequence__body">
+                <strong>{stop.location?.label}</strong>
+                {stop.location?.formattedAddress && (
+                  <span className="rw-sequence__detail">{stop.location.formattedAddress}</span>
+                )}
+                <span className="rw-sequence__leg">
+                  From previous stop: {formatDistance(stop.legFromPrevious?.distanceMeters)} ·{' '}
+                  {formatDuration(stop.legFromPrevious?.durationSeconds)}
+                  {!walking && Number.isFinite(stop.legFromPrevious?.estimatedFuelLiters)
+                    ? ` · ${formatFuelLiters(stop.legFromPrevious.estimatedFuelLiters)}`
+                    : ''}
+                </span>
+              </div>
+            </li>
+          ))}
+
+          {result.returnLegToOrigin && (
+            <li className="rw-sequence__item rw-sequence__item--return">
+              <span className="rw-sequence__marker">S</span>
+              <div className="rw-sequence__body">
+                <strong>Return to start</strong>
+                <span className="rw-sequence__leg">
+                  {formatDistance(result.returnLegToOrigin.distanceMeters)} ·{' '}
+                  {formatDuration(result.returnLegToOrigin.durationSeconds)}
+                </span>
+              </div>
+            </li>
+          )}
+        </ol>
+      </section>
+
+      {hasSavings && (
+        <section className="rw-results__section">
+          <h3 className="rw-results__heading">
+            <TrendingDown size={16} aria-hidden="true" />
+            Savings
+          </h3>
+          <div className="rw-savings">
+            <span>
+              Distance: <strong>{formatSigned(baseline.distanceSavedMeters, formatDistance)}</strong>
+            </span>
+            <span>
+              Time: <strong>{formatSigned(baseline.durationSavedSeconds, formatDuration)}</strong>
+            </span>
+            {!walking && Number.isFinite(baseline.costSavedInr) && (
+              <span>
+                Cost:{' '}
+                <strong>{formatSigned(baseline.costSavedInr, (value) => formatCurrency(value))}</strong>
+              </span>
+            )}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

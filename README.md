@@ -8,12 +8,15 @@ A user provides a starting point, multiple destinations and a travel mode. Route
 RouteWise is an optimizer, not merely a map or distance calculator.
 
 ## Technology baseline
-- Frontend: React + Vite, React Router, Lucide icons, and a custom responsive CSS design system (Leaflet to be added in the map module).
+- Frontend: React + Vite, React Router, Lucide icons, Leaflet + react-leaflet (OpenStreetMap tiles), and a custom responsive CSS design system.
 - Backend: Java 21 + Spring Boot + Maven + Spring Security + JJWT + Spring Data JPA.
 - Database: MySQL (`routewise_db`).
-- Routing: provider adapter, initially OSRM where public endpoint terms permit (upcoming module).
-- Geocoding: provider adapter, initially evaluate Photon and its current usage policy (upcoming module).
-- Voice: browser speech APIs when supported, with text fallback (upcoming module).
+- Routing: Geoapify primary, OSRM fallback where public endpoint terms permit.
+- Geocoding: Geoapify primary, OpenStreetMap Nominatim next, Photon last (India-restricted
+  results with a Davanagere/Ranebennur/Karnataka search bias).
+- Places: OpenStreetMap Overpass API adds named streets, shops, hospitals, colleges, markets
+  and landmarks when the address search returns few matches.
+- Voice: browser speech APIs when supported, with a typed command fallback.
 
 ## Environment setup
 Never commit real credentials, passwords, or JWT signing keys.
@@ -48,12 +51,27 @@ cd frontend
 npm install
 npm run dev
 ```
+Unit tests:
+```powershell
+cd frontend
+npm test
+```
+
 Production build:
 ```powershell
 cd frontend
 npm run build
 ```
 Frontend default URL: `http://localhost:5173`.
+
+## Using the planner
+1. Sign in, then open `/planner` (navbar: **Plan route**).
+2. Search the starting location and each delivery stop. Choose only from the suggestions, so coordinates are real.
+3. Select a vehicle and a priority. Walking disables fuel and cost priorities.
+4. Select **Optimize route**. The backend fetches road data and returns the visiting order, geometry, metrics and warnings.
+5. The map draws the provider road line and numbered stops. The results panel shows the entered-order comparison and data limits.
+
+Map tiles come from OpenStreetMap and require visible attribution. Public OSM tiles are suitable for light development use only; use a compliant tile provider for production traffic.
 
 ## Start here (for contributors / agents)
 1. Read `AGENTS.md`.

@@ -1,0 +1,106 @@
+import React from 'react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { LocationAutocomplete } from './LocationAutocomplete';
+
+/**
+ * Ordered delivery stop inputs. The entered order is preserved and sent to the backend,
+ * which compares it against the optimized order.
+ */
+export function DestinationList({
+  destinations,
+  maxDestinations,
+  minQueryLength,
+  errors,
+  disabled,
+  onSelect,
+  onClear,
+  onAdd,
+  onRemove,
+  onMove,
+}) {
+  const atLimit = destinations.length >= maxDestinations;
+
+  function errorFor(index) {
+    return errors.find((item) => item.field === `destination-${index}`)?.message;
+  }
+
+  return (
+    <div className="rw-stops">
+      <div className="rw-stops__header">
+        <span className="rw-stops__title">Delivery destinations</span>
+        <span className="rw-stops__count">
+          {destinations.length} / {maxDestinations}
+        </span>
+      </div>
+
+      <ol className="rw-stops__list">
+        {destinations.map((stop, index) => (
+          <li className="rw-stops__item" key={stop.id}>
+            <span className="rw-stops__index" aria-hidden="true">
+              {index + 1}
+            </span>
+            <div className="rw-stops__field">
+              <LocationAutocomplete
+                id={`destination-${stop.id}`}
+                label={`Stop ${index + 1}`}
+                placeholder="Search delivery stop"
+                value={stop.location}
+                onSelect={(suggestion) => onSelect(stop.id, suggestion)}
+                onClear={() => onClear(stop.id)}
+                minQueryLength={minQueryLength}
+                disabled={disabled}
+                fieldError={errorFor(index)}
+              />
+            </div>
+            <div className="rw-stops__actions">
+              <button
+                type="button"
+                className="rw-icon-button"
+                onClick={() => onMove(index, index - 1)}
+                disabled={disabled || index === 0}
+                aria-label={`Move stop ${index + 1} up`}
+                title="Move up"
+              >
+                <ArrowUp size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="rw-icon-button"
+                onClick={() => onMove(index, index + 1)}
+                disabled={disabled || index === destinations.length - 1}
+                aria-label={`Move stop ${index + 1} down`}
+                title="Move down"
+              >
+                <ArrowDown size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="rw-icon-button rw-icon-button--danger"
+                onClick={() => onRemove(stop.id)}
+                disabled={disabled || destinations.length <= 1}
+                aria-label={`Remove stop ${index + 1}`}
+                title={destinations.length <= 1 ? 'Keep at least one stop' : 'Remove stop'}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      {errors.find((item) => item.field === 'destinations') && (
+        <p className="rw-field__error">{errors.find((item) => item.field === 'destinations').message}</p>
+      )}
+
+      <button
+        type="button"
+        className="rw-add-stop"
+        onClick={onAdd}
+        disabled={disabled || atLimit}
+      >
+        <Plus size={15} aria-hidden="true" />
+        {atLimit ? `Destination limit reached (${maxDestinations})` : 'Add destination'}
+      </button>
+    </div>
+  );
+}

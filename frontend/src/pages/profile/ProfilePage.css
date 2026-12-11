@@ -92,7 +92,7 @@
 .rw-profile-item {
   padding: 0.95rem 1rem;
   border-radius: var(--radius-sm);
-  background-color: rgba(7, 14, 29, 0.45);
+  background-color: rgba(6, 28, 27, 0.45);
   border: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;

@@ -20,6 +20,14 @@ None (public).
 ## 2. Location Autocomplete (India-Only, Karnataka-Biased)
 `GET /api/v1/locations/autocomplete?q={query}&limit={1..8}`
 
+### Provider chain
+`Geoapify` (when a key is configured) -> `OpenStreetMap Nominatim` -> `Photon`.
+Nominatim requests are India-restricted, biased toward the Davanagere/Ranebennur/Haveri belt,
+throttled to at most one request per second, and cached. When a query names a place or point of
+interest and returns fewer matches than requested, the `Overpass API` adds named OpenStreetMap
+features (streets, shops, hospitals, colleges, markets, bus stands and landmarks) inside Karnataka.
+Provider failures fall through to the next provider and never produce invented places.
+
 ### Authentication
 Required (JWT).
 

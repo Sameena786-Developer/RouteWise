@@ -1,76 +1,105 @@
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap');
+
+/* RouteWise theme: warm cream ground, deep navy panels, orange accent */
 :root {
   /* Brand source colours */
-  --color-primary-orange: #F5A04B;
-  --color-deep-orange: #D97724;
-  --color-cream: #FFF2DF;
-  --color-ivory: #F8F5EF;
-  --color-deep-navy: #24334B;
-  --color-terracotta: #D97757;
-  --color-muted-sage: #A8B99A;
+  --color-primary-orange: #E8822E;
+  --color-deep-orange: #C4621A;
+  --color-cream: #FFF4E4;
+  --color-ivory: #FBF5EC;
+  --color-deep-navy: #163A37;
+  --color-terracotta: #CF6A4C;
+  --color-muted-sage: #8FA585;
 
-  /* Navy ground: page, raised card, inset field */
-  --color-bg: #0B1426;
-  --color-surface: #121E36;
-  --color-surface-subtle: #0F1A2E;
-  --color-surface-inset: #0A1222;
-  --color-navy-950: #070E1D;
-  --color-navy-900: #101B31;
-  --color-navy-800: #1A2943;
+  /* Cream ground: page, raised card, inset field */
+  --color-bg: #FCF6EC;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #FFFDF9;
+  --color-surface-inset: #F3E8D7;
+  --color-navy-950: #0B2624;
+  --color-navy-900: #12332F;
+  --color-navy-800: #1B4643;
 
-  /* Text on navy */
-  --color-text-primary: #F6F0E6;
-  --color-text-secondary: #BCC7DA;
-  --color-text-muted: #8E9CB5;
-  --color-text-on-dark: #F6F0E6;
-  --color-text-on-dark-muted: #9FAEC6;
-  --color-ink: #14203A; /* text on golden fills */
+  /* Text on cream */
+  --color-text-primary: #163A37;
+  --color-text-secondary: #55615F;
+  --color-text-muted: #7D8784;
+  --color-text-on-dark: #FBF3E6;
+  --color-text-on-dark-muted: #B3C9C5;
+  --color-ink: #163A37;
 
-  /* Golden orange accent */
-  --gradient-accent: linear-gradient(135deg, #FFC875 0%, #F5A04B 46%, #E58420 100%);
-  --gradient-accent-hover: linear-gradient(135deg, #FFD28C 0%, #F9AE5E 46%, #EC8F2E 100%);
-  --gradient-card: linear-gradient(160deg, #16233D 0%, #0F1A30 100%);
-  --color-accent: #F5A04B;
-  --color-accent-hover: #FFB45E;
-  --color-accent-text: #FFB45E;
-  --color-accent-tint: rgba(245, 160, 75, 0.14);
-  --color-border: rgba(255, 242, 223, 0.1);
-  --color-border-strong: rgba(255, 242, 223, 0.2);
-  --color-border-accent: rgba(245, 160, 75, 0.45);
+  /* Orange accent */
+  --gradient-accent: linear-gradient(135deg, #F8A956 0%, #E8822E 55%, #D06B1C 100%);
+  --gradient-accent-hover: linear-gradient(135deg, #FBB66A 0%, #EF8F3C 55%, #D9762A 100%);
+  --gradient-card: linear-gradient(160deg, #FFFFFF 0%, #FFF8EE 100%);
+  --color-accent: #E8822E;
+  --color-accent-hover: #F09444;
+  --color-accent-text: #B4570F;
+  --color-accent-tint: rgba(232, 130, 46, 0.13);
+  --color-border: rgba(22, 58, 55, 0.11);
+  --color-border-strong: rgba(22, 58, 55, 0.2);
+  --color-border-accent: rgba(232, 130, 46, 0.45);
+  --hover-tint: rgba(22, 58, 55, 0.06);
 
-  /* Feedback (tuned for dark surfaces) */
-  --color-success-bg: rgba(168, 185, 154, 0.16);
-  --color-success-text: #B9D6A8;
-  --color-error-bg: rgba(217, 119, 87, 0.16);
-  --color-error-text: #FFA48C;
+  /* Feedback */
+  --color-success-bg: rgba(110, 140, 100, 0.14);
+  --color-success-text: #3E6A38;
+  --color-error-bg: rgba(207, 106, 76, 0.12);
+  --color-error-text: #B0442A;
 
-  /* Typography: one family, one scale */
-  --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: var(--font-sans);
-  --text-display: clamp(2.5rem, 1.6rem + 2.6vw, 3.5rem);
-  --text-title: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
-  --text-lead: 1.0625rem;
-  --text-body: 0.9375rem;
-  --text-nav: 0.875rem;
-  --text-small: 0.8125rem;
-  --text-caption: 0.75rem;
+  /* Typography: Sora for headings, DM Sans for text */
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Sora', 'DM Sans', -apple-system, 'Segoe UI', sans-serif;
+  --text-display: clamp(2.3rem, 1.4rem + 2.6vw, 3.4rem);
+  --text-title: clamp(1.45rem, 1.15rem + 1vw, 1.8rem);
+  --text-lead: 1.125rem;
+  --text-body: 1rem;
+  --text-nav: 0.9375rem;
+  --text-small: 0.875rem;
+  --text-caption: 0.78rem;
 
   /* Layout & radii */
   --container-max: 1240px;
   --header-height: 64px;
   --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
 
-  /* Elevation */
-  --shadow-xs: 0 1px 2px rgba(2, 6, 16, 0.4);
-  --shadow-sm: 0 4px 12px rgba(2, 6, 16, 0.35);
-  --shadow-md: 0 16px 32px rgba(2, 6, 16, 0.4);
-  --shadow-lg: 0 32px 70px -18px rgba(2, 6, 16, 0.75), 0 0 0 1px rgba(255, 242, 223, 0.04);
-  --shadow-glow: 0 10px 28px -6px rgba(245, 160, 75, 0.5);
+  /* Elevation: warm, soft shadows on cream */
+  --shadow-xs: 0 1px 2px rgba(92, 58, 20, 0.08);
+  --shadow-sm: 0 4px 12px rgba(92, 58, 20, 0.1);
+  --shadow-md: 0 14px 30px rgba(92, 58, 20, 0.12);
+  --shadow-lg: 0 30px 60px -22px rgba(22, 58, 55, 0.45);
+  --shadow-glow: 0 10px 26px -6px rgba(232, 130, 46, 0.5);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --transition-fast: 160ms var(--ease-out);
   --transition-base: 260ms var(--ease-out);
+}
+
+/* Navy panels keep their dark tokens so everything inside stays readable */
+.rw-navbar,
+.rw-console,
+.rw-auth-aside,
+.rw-profile-card,
+.rw-preview-card,
+.rw-sheet {
+  --color-bg: #163A37;
+  --color-surface: #1B4643;
+  --color-surface-subtle: #12332F;
+  --color-surface-inset: #0B2624;
+  --color-text-primary: #FBF3E6;
+  --color-text-secondary: #BFD3CF;
+  --color-text-muted: #8FAAA5;
+  --color-accent-text: #FFB061;
+  --color-accent-tint: rgba(232, 130, 46, 0.16);
+  --color-border: rgba(251, 243, 230, 0.1);
+  --color-border-strong: rgba(251, 243, 230, 0.2);
+  --gradient-card: linear-gradient(160deg, #1B4643 0%, #11312F 100%);
+  --hover-tint: rgba(251, 243, 230, 0.08);
+  --color-success-text: #B9D6A8;
+  --color-error-text: #FFA48C;
+  color: var(--color-text-primary);
 }

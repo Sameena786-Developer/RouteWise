@@ -64,7 +64,7 @@ export function HomePage({ activePanel, onOpenPanel, onClosePanel }) {
 
             <div className="rw-home__actions">
               <Link
-                to={isAuthenticated ? '/profile' : '/planner-preview'}
+                to={isAuthenticated ? '/planner' : '/login'}
                 className="btn btn-primary"
               >
                 Start Planning

@@ -115,7 +115,7 @@
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
-  background: rgba(4, 8, 18, 0.66);
+  background: rgba(4, 20, 19, 0.66);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
@@ -273,7 +273,7 @@
 .rw-sheet__footer {
   padding: 1rem 1.5rem 1.25rem;
   border-top: 1px solid var(--color-border);
-  background: rgba(7, 14, 29, 0.55);
+  background: rgba(6, 28, 27, 0.55);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 

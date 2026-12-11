@@ -34,7 +34,7 @@
   justify-content: space-between;
   gap: 2rem;
   padding: 1.5rem 1.25rem;
-  background: linear-gradient(160deg, #17253F 0%, #0E182D 100%);
+  background: linear-gradient(160deg, #174542 0%, #0D2E2C 100%);
   color: var(--color-text-on-dark);
   border-right: 1px solid var(--color-border);
 }
@@ -121,13 +121,13 @@
 
 .rw-trace__origin {
   fill: var(--color-cream);
-  stroke: #0E182D;
+  stroke: #0D2E2C;
   stroke-width: 3;
 }
 
 .rw-trace__stop {
   fill: var(--color-primary-orange);
-  stroke: #0E182D;
+  stroke: #0D2E2C;
   stroke-width: 3;
   transform-box: fill-box;
   transform-origin: center;
@@ -267,7 +267,7 @@
 }
 
 .rw-field__input::placeholder {
-  color: #8391A6;
+  color: #82948F;
 }
 
 .rw-field__input:hover {
