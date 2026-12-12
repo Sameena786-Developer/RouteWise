@@ -1,10 +1,11 @@
-import React from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { LocationAutocomplete } from './LocationAutocomplete';
 
 /**
- * Ordered delivery stop inputs. The entered order is preserved and sent to the backend,
- * which compares it against the optimized order.
+ * Ordered delivery stop inputs. Stops can be dragged or moved with the arrow buttons.
+ * The entered order is preserved and sent to the backend, which compares it against
+ * the optimized order.
  */
 export function DestinationList({
   destinations,
@@ -19,9 +20,21 @@ export function DestinationList({
   onMove,
 }) {
   const atLimit = destinations.length >= maxDestinations;
+  const [dragIndex, setDragIndex] = useState(null);
+  const [overIndex, setOverIndex] = useState(null);
 
   function errorFor(index) {
     return errors.find((item) => item.field === `destination-${index}`)?.message;
+  }
+
+  function handleDrop(index) {
+    setOverIndex(null);
+    if (dragIndex === null || dragIndex === index) {
+      setDragIndex(null);
+      return;
+    }
+    onMove(dragIndex, index);
+    setDragIndex(null);
   }
 
   return (
@@ -35,7 +48,42 @@ export function DestinationList({
 
       <ol className="rw-stops__list">
         {destinations.map((stop, index) => (
-          <li className="rw-stops__item" key={stop.id}>
+          <li
+            className={`rw-stops__item ${dragIndex === index ? 'is-dragging' : ''} ${
+              overIndex === index && dragIndex !== null && dragIndex !== index ? 'is-drop-target' : ''
+            }`}
+            key={stop.id}
+            onDragOver={(event) => {
+              if (dragIndex === null) {
+                return;
+              }
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              setOverIndex(index);
+            }}
+            onDragLeave={() => setOverIndex((value) => (value === index ? null : value))}
+            onDrop={(event) => {
+              event.preventDefault();
+              handleDrop(index);
+            }}
+          >
+            <span
+              className="rw-stops__handle"
+              draggable={!disabled}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', String(index));
+                setDragIndex(index);
+              }}
+              onDragEnd={() => {
+                setDragIndex(null);
+                setOverIndex(null);
+              }}
+              title="Drag to reorder"
+              aria-hidden="true"
+            >
+              <GripVertical size={14} />
+            </span>
             <span className="rw-stops__index" aria-hidden="true">
               {index + 1}
             </span>

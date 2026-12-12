@@ -97,7 +97,8 @@ public class RoutePlanningService {
                             round2(leg.durationSeconds()),
                             round3OrNull(legFuel),
                             round2OrNull(legCost),
-                            leg.coordinates()
+                            leg.coordinates(),
+                            mapSteps(leg.steps())
                     )
             ));
         }
@@ -112,7 +113,8 @@ public class RoutePlanningService {
                     round2(leg.durationSeconds()),
                     round3OrNull(retFuel),
                     round2OrNull(retCost),
-                    leg.coordinates()
+                    leg.coordinates(),
+                    mapSteps(leg.steps())
             );
         }
 
@@ -192,6 +194,23 @@ public class RoutePlanningService {
                 ),
                 null
         );
+    }
+
+    private static List<RouteOptimizeResponse.RouteStep> mapSteps(
+            List<RouteDirectionsResult.RouteStep> steps
+    ) {
+        if (steps == null) {
+            return List.of();
+        }
+        return steps.stream()
+                .map(step -> new RouteOptimizeResponse.RouteStep(
+                        step.instruction(),
+                        step.roadName(),
+                        step.maneuver(),
+                        round2(step.distanceMeters()),
+                        round2(step.durationSeconds())
+                ))
+                .toList();
     }
 
     private static List<String> buildLimitations(VehicleType vehicleType, boolean exactOptimal) {

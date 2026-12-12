@@ -75,6 +75,19 @@ describe('parsePlannerCommand', () => {
     expect(parsed.destinationTexts).toEqual(['Bapuji College Davangere']);
   });
 
+  it('does not treat an optimization preference as a stop', () => {
+    const parsed = parsePlannerCommand(
+      'Start from Harihar. Add Eye Care Centre Davangere. Add Government First Grade College Shabanur. Optimize for minimum travel time.'
+    );
+    expect(parsed.intent).toBe('OPTIMIZE');
+    expect(parsed.priority).toBe('MIN_TIME');
+    expect(parsed.originText).toBe('Harihar');
+    expect(parsed.destinationTexts).toEqual([
+      'Eye Care Centre Davangere',
+      'Government First Grade College Shabanur',
+    ]);
+  });
+
   it('reads every sentence of a long spoken command', () => {
     const parsed = parsePlannerCommand(
       'Start from Davangere. Add Bapuji College Davangere. Add Ranebennur bus stand. Add Harihar. Find the fastest route.'

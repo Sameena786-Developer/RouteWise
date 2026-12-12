@@ -1,9 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Loader2, RefreshCw, Route, TriangleAlert } from 'lucide-react';
+import {
+  AlertTriangle,
+  Loader2,
+  LocateFixed,
+  Radio,
+  RefreshCw,
+  Route,
+  TriangleAlert,
+} from 'lucide-react';
 import { useRouteConfig } from '../../hooks/useRouteConfig';
 import { useVoiceCommand } from '../../hooks/useVoiceCommand';
-import { autocompleteLocations } from '../../services/geocoding/geocodingService';
+import { useGeolocation } from '../../hooks/useGeolocation';
+import { autocompleteLocations, reverseGeocode } from '../../services/geocoding/geocodingService';
 import { buildOptimizePayload, optimizeRoute } from '../../services/routes/routeService';
 import {
   moveItem,
@@ -33,6 +42,7 @@ export function PlannerPage() {
   const navigate = useNavigate();
   const { config, status: configStatus, error: configError, retry: retryConfig } = useRouteConfig();
   const voice = useVoiceCommand();
+  const geo = useGeolocation();
 
   const [origin, setOrigin] = useState(null);
   const [destinations, setDestinations] = useState([{ id: 1, location: null }]);
@@ -47,6 +57,9 @@ export function PlannerPage() {
   const [errors, setErrors] = useState([]);
   const [voiceMessage, setVoiceMessage] = useState('');
   const [unresolved, setUnresolved] = useState([]);
+  const [ambiguous, setAmbiguous] = useState([]);
+  const [gpsNote, setGpsNote] = useState('');
+  const [gpsFocusToken, setGpsFocusToken] = useState(0);
 
   const initialisedRef = useRef(false);
   const nextStopIdRef = useRef(2);
@@ -198,8 +211,82 @@ export function PlannerPage() {
   }
 
   async function resolveLocationText(text) {
-    const suggestions = await autocompleteLocations(text, { limit: 1 });
-    return suggestions[0] ?? null;
+    const suggestions = await autocompleteLocations(text, { limit: 4 });
+    if (suggestions.length === 0) {
+      return { status: 'missing' };
+    }
+    const best = suggestions[0];
+    const words = text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length > 2);
+    const bestText = `${best.label ?? ''} ${best.formattedAddress ?? ''}`.toLowerCase();
+    const missingWord = words.find((word) => !bestText.includes(word));
+    // If the best result omits a word the user said and other places match, ask.
+    if (suggestions.length > 1 && words.length > 0 && missingWord) {
+      return { status: 'ambiguous', options: suggestions.slice(0, 3) };
+    }
+    return { status: 'ok', location: best };
+  }
+
+  async function handleShowMyLocation() {
+    const reading = await geo.locate();
+    if (reading) {
+      setGpsFocusToken((value) => value + 1);
+      setGpsNote(
+        `Current location shown${reading.accuracy ? ` with about ${Math.round(reading.accuracy)} m accuracy` : ''}.`
+      );
+    }
+  }
+
+  async function handleUseCurrentLocation() {
+    const reading = await geo.locate();
+    if (!reading) {
+      return;
+    }
+    setGpsFocusToken((value) => value + 1);
+    setGpsNote('Finding the address for your location…');
+    const coordinateFallback = {
+      label: 'Current GPS location',
+      formattedAddress: `${reading.latitude.toFixed(5)}, ${reading.longitude.toFixed(5)}`,
+      latitude: reading.latitude,
+      longitude: reading.longitude,
+      placeId: null,
+      state: null,
+      countryCode: 'IN',
+    };
+    try {
+      const resolved = await reverseGeocode(reading.latitude, reading.longitude, {
+        timeoutMs: 12000,
+      });
+      if (!resolved) {
+        handleOriginSelect(coordinateFallback);
+        setGpsNote('No address was found, so the GPS coordinates are used as your start.');
+        return;
+      }
+      handleOriginSelect({
+        ...resolved,
+        latitude: Number.isFinite(resolved.latitude) ? resolved.latitude : reading.latitude,
+        longitude: Number.isFinite(resolved.longitude) ? resolved.longitude : reading.longitude,
+      });
+      setGpsNote(
+        `Start set to your current location${reading.accuracy ? ` (about ${Math.round(reading.accuracy)} m accuracy)` : ''}.`
+      );
+    } catch {
+      handleOriginSelect(coordinateFallback);
+      setGpsNote('Address lookup failed, so the GPS coordinates are used as your start.');
+    }
+  }
+
+  function handleToggleTracking() {
+    if (geo.tracking) {
+      geo.stopTracking();
+      setGpsNote('Location tracking stopped.');
+      return;
+    }
+    geo.startTracking();
+    setGpsNote('Tracking your location. The map moves only when you press the locate control.');
   }
 
   async function handleVoiceApply(text) {
@@ -210,6 +297,7 @@ export function PlannerPage() {
 
     if (parsed.intent === 'REMOVE_LAST') {
       setUnresolved([]);
+      setAmbiguous([]);
       if (destinations.length <= 1) {
         setVoiceMessage('A route needs at least one destination, so the last stop was kept.');
       } else {
@@ -222,6 +310,7 @@ export function PlannerPage() {
 
     const applied = [];
     const missing = [];
+    const ambiguousMatches = [];
     let nextVehicle = vehicleType;
     let nextOrigin = origin;
     let nextDestinations = destinations;
@@ -244,10 +333,12 @@ export function PlannerPage() {
 
     if (parsed.originText) {
       try {
-        const found = await resolveLocationText(parsed.originText);
-        if (found) {
-          nextOrigin = found;
-          applied.push(`start ${found.label}`);
+        const outcome = await resolveLocationText(parsed.originText);
+        if (outcome.status === 'ok') {
+          nextOrigin = outcome.location;
+          applied.push(`start ${outcome.location.label}`);
+        } else if (outcome.status === 'ambiguous') {
+          ambiguousMatches.push({ text: parsed.originText, options: outcome.options });
         } else {
           missing.push(parsed.originText);
         }
@@ -259,9 +350,11 @@ export function PlannerPage() {
     const foundStops = [];
     for (const stopText of parsed.destinationTexts) {
       try {
-        const found = await resolveLocationText(stopText);
-        if (found) {
-          foundStops.push(found);
+        const outcome = await resolveLocationText(stopText);
+        if (outcome.status === 'ok') {
+          foundStops.push(outcome.location);
+        } else if (outcome.status === 'ambiguous') {
+          ambiguousMatches.push({ text: stopText, options: outcome.options });
         } else {
           missing.push(stopText);
         }
@@ -298,8 +391,19 @@ export function PlannerPage() {
     setOrigin(nextOrigin);
     setDestinations(nextDestinations);
     setUnresolved(missing);
+    setAmbiguous(ambiguousMatches);
 
-    if (parsed.intent === 'OPTIMIZE') {
+    if (ambiguousMatches.length > 0) {
+      setVoiceMessage(
+        'Some names match more than one place. Choose the correct result in the field below.'
+      );
+      return;
+    }
+
+    // Apply runs the route when a start and at least one stop are known,
+    // even if the spoken command did not say "optimize".
+    const routeReady = Boolean(nextOrigin) && nextDestinations.some((stop) => stop.location);
+    if (parsed.intent === 'OPTIMIZE' || routeReady) {
       setVoiceMessage(
         applied.length > 0
           ? `Applied: ${applied.join(', ')}. Optimizing now.`
@@ -372,6 +476,7 @@ export function PlannerPage() {
                 onApply={handleVoiceApply}
                 applyMessage={voiceMessage}
                 unresolved={unresolved}
+                ambiguous={ambiguous}
               />
 
               <PlannerForm
@@ -395,13 +500,52 @@ export function PlannerPage() {
                 disabled={status === 'loading'}
                 loading={status === 'loading'}
                 onSubmit={handleOptimize}
+                onUseCurrentLocation={handleUseCurrentLocation}
+                locating={geo.locating}
+                gpsSupported={geo.supported}
               />
             </aside>
 
             <div className="rw-planner-page__map-card">
+              <div className="rw-planner-page__map-bar">
+                <span className="rw-planner-page__map-title">Route map</span>
+                <div className="rw-planner-page__gps">
+                  <button
+                    type="button"
+                    className={`rw-planner-page__track ${geo.tracking ? 'is-active' : ''}`}
+                    onClick={handleToggleTracking}
+                    disabled={!geo.supported}
+                    aria-pressed={geo.tracking}
+                    title={geo.supported ? 'Track your location during the journey' : 'Location is not available in this browser'}
+                  >
+                    {geo.tracking ? <Radio size={14} aria-hidden="true" /> : <LocateFixed size={14} aria-hidden="true" />}
+                    {geo.tracking ? 'Stop tracking' : 'Track me'}
+                  </button>
+                  {geo.position && (
+                    <span className="rw-planner-page__gps-meta">
+                      {Number.isFinite(geo.position.accuracy)
+                        ? `±${Math.round(geo.position.accuracy)} m · `
+                        : ''}
+                      {new Date(geo.position.timestamp).toLocaleTimeString()}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {(geo.error || gpsNote) && (
+                <p
+                  className={`rw-planner-page__map-note ${geo.error ? 'is-error' : ''}`}
+                  role="status"
+                >
+                  {geo.error || gpsNote}
+                </p>
+              )}
               <RouteMap
                 result={result}
                 walking={result?.optimizationInfo?.vehicleType === 'WALKING'}
+                gpsPosition={geo.position}
+                gpsFocusToken={gpsFocusToken}
+                onLocateMe={handleShowMyLocation}
+                locating={geo.locating}
               />
             </div>
           </div>

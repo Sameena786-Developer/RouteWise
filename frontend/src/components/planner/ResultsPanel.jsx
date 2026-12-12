@@ -130,6 +130,25 @@ export function ResultsPanel({ result, config }) {
                     ? ` · ${formatFuelLiters(stop.legFromPrevious.estimatedFuelLiters)}`
                     : ''}
                 </span>
+                {stop.legFromPrevious?.steps?.length > 0 && (
+                  <details className="rw-steps">
+                    <summary>
+                      Directions from previous stop ({stop.legFromPrevious.steps.length} steps)
+                    </summary>
+                    <ol className="rw-steps__list">
+                      {stop.legFromPrevious.steps.map((step, index) => (
+                        <li key={`${index}-${step.instruction}`}>
+                          <span className="rw-steps__text">
+                            {step.instruction || 'Continue on the road'}
+                          </span>
+                          <span className="rw-steps__meta">
+                            {formatDistance(step.distanceMeters)}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
               </div>
             </li>
           ))}
@@ -143,6 +162,25 @@ export function ResultsPanel({ result, config }) {
                   {formatDistance(result.returnLegToOrigin.distanceMeters)} ·{' '}
                   {formatDuration(result.returnLegToOrigin.durationSeconds)}
                 </span>
+                {result.returnLegToOrigin.steps?.length > 0 && (
+                  <details className="rw-steps">
+                    <summary>
+                      Directions back to start ({result.returnLegToOrigin.steps.length} steps)
+                    </summary>
+                    <ol className="rw-steps__list">
+                      {result.returnLegToOrigin.steps.map((step, index) => (
+                        <li key={`${index}-${step.instruction}`}>
+                          <span className="rw-steps__text">
+                            {step.instruction || 'Continue on the road'}
+                          </span>
+                          <span className="rw-steps__meta">
+                            {formatDistance(step.distanceMeters)}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
               </div>
             </li>
           )}

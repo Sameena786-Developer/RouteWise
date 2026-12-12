@@ -17,7 +17,23 @@ public record RouteDirectionsResult(
     public record LegGeometry(
             double distanceMeters,
             double durationSeconds,
-            List<double[]> coordinates
+            List<double[]> coordinates,
+            List<RouteStep> steps
+    ) {
+        public LegGeometry(double distanceMeters, double durationSeconds, List<double[]> coordinates) {
+            this(distanceMeters, durationSeconds, coordinates, List.of());
+        }
+    }
+
+    /**
+     * One provider-returned navigation step. Instructions are provider text, never generated here.
+     */
+    public record RouteStep(
+            String instruction,
+            String roadName,
+            String maneuver,
+            double distanceMeters,
+            double durationSeconds
     ) {
     }
 }

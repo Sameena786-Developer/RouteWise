@@ -1,6 +1,15 @@
 import React, { useEffect, useMemo } from 'react';
-import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
+import {
+  Circle,
+  MapContainer,
+  Marker,
+  Polyline,
+  Popup,
+  TileLayer,
+  useMap,
+} from 'react-leaflet';
 import L from 'leaflet';
+import { Crosshair, LocateFixed, Minus, Plus, RotateCcw } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import './RouteMap.css';
 
@@ -15,8 +24,8 @@ function markerIcon(kind, label) {
   return L.divIcon({
     className: `rw-map-marker rw-map-marker--${kind}`,
     html: `<span>${label}</span>`,
-    iconSize: kind === 'origin' ? [34, 34] : [32, 32],
-    iconAnchor: kind === 'origin' ? [17, 17] : [16, 16],
+    iconSize: kind === 'origin' ? [34, 34] : kind === 'gps' ? [22, 22] : [32, 32],
+    iconAnchor: kind === 'origin' ? [17, 17] : kind === 'gps' ? [11, 11] : [16, 16],
     popupAnchor: [0, kind === 'origin' ? -18 : -17],
   });
 }
@@ -40,11 +49,79 @@ function FitRoute({ positions, fitKey }) {
   return null;
 }
 
+/** Move the map to the GPS reading only when the user asks for it. */
+function FocusGps({ gpsFocusToken, gpsPosition }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!gpsFocusToken || !gpsPosition) {
+      return;
+    }
+    map.setView([gpsPosition.latitude, gpsPosition.longitude], 16, { animate: true });
+  }, [gpsFocusToken, gpsPosition, map]);
+
+  return null;
+}
+
+/**
+ * Compact map controls: zoom, current location and reset to the route.
+ */
+function MapToolbar({ fitPositions, onLocateMe, locating }) {
+  const map = useMap();
+  const hasRoute = fitPositions.length > 0;
+
+  function resetView() {
+    if (hasRoute) {
+      if (fitPositions.length === 1) {
+        map.setView(fitPositions[0], 14);
+      } else {
+        map.fitBounds(L.latLngBounds(fitPositions), { padding: [44, 44], maxZoom: 15 });
+      }
+      return;
+    }
+    map.setView(INDIA_CENTER, 5);
+  }
+
+  return (
+    <div className="rw-map__tools" role="group" aria-label="Map controls">
+      <button type="button" onClick={() => map.zoomIn()} aria-label="Zoom in" title="Zoom in">
+        <Plus size={16} aria-hidden="true" />
+      </button>
+      <button type="button" onClick={() => map.zoomOut()} aria-label="Zoom out" title="Zoom out">
+        <Minus size={16} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={onLocateMe}
+        disabled={locating}
+        aria-label="Show my current location"
+        title="Show my current location"
+      >
+        {locating ? (
+          <Crosshair size={16} className="rw-spin" aria-hidden="true" />
+        ) : (
+          <LocateFixed size={16} aria-hidden="true" />
+        )}
+      </button>
+      <button type="button" onClick={resetView} aria-label="Reset map view" title="Reset map view">
+        <RotateCcw size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 /**
  * Interactive map that draws only provider-returned road geometry.
  * Numbered markers follow orderedStops.visitOrder from the backend response.
  */
-export function RouteMap({ result, walking }) {
+export function RouteMap({
+  result,
+  walking,
+  gpsPosition,
+  gpsFocusToken,
+  onLocateMe,
+  locating,
+}) {
   const positions = useMemo(() => {
     const polyline = Array.isArray(result?.fullPolyline) ? result.fullPolyline : [];
     return polyline.filter(
@@ -90,21 +167,6 @@ export function RouteMap({ result, walking }) {
 
   return (
     <div className="rw-map">
-      <div className="rw-map__legend" aria-hidden="true">
-        <span className="rw-map__legend-item">
-          <span className="rw-map__legend-dot rw-map__legend-dot--origin">S</span>
-          Start
-        </span>
-        <span className="rw-map__legend-item">
-          <span className="rw-map__legend-dot rw-map__legend-dot--stop">1</span>
-          Stops in order
-        </span>
-        <span className="rw-map__legend-item">
-          <span className={`rw-map__legend-line ${walking ? 'is-walking' : ''}`} />
-          {walking ? 'Walking route' : 'Road route'}
-        </span>
-      </div>
-
       <MapContainer
         className="rw-map__canvas"
         center={INDIA_CENTER}
@@ -112,10 +174,13 @@ export function RouteMap({ result, walking }) {
         minZoom={4}
         maxZoom={19}
         scrollWheelZoom
+        zoomControl={false}
         aria-label="Interactive route map"
       >
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={19} />
         <FitRoute positions={fitPositions} fitKey={fitKey} />
+        <FocusGps gpsFocusToken={gpsFocusToken} gpsPosition={gpsPosition} />
+        <MapToolbar fitPositions={fitPositions} onLocateMe={onLocateMe} locating={locating} />
 
         {positions.length > 1 && (
           <>
@@ -170,25 +235,51 @@ export function RouteMap({ result, walking }) {
             </Marker>
           ) : null
         )}
+
+        {gpsPosition && (
+          <>
+            {Number.isFinite(gpsPosition.accuracy) && (
+              <Circle
+                center={[gpsPosition.latitude, gpsPosition.longitude]}
+                radius={gpsPosition.accuracy}
+                pathOptions={{
+                  color: '#3C7DD9',
+                  weight: 1,
+                  fillColor: '#3C7DD9',
+                  fillOpacity: 0.12,
+                }}
+              />
+            )}
+            <Marker
+              position={[gpsPosition.latitude, gpsPosition.longitude]}
+              icon={markerIcon('gps', '')}
+              zIndexOffset={700}
+            >
+              <Popup>
+                <strong>Your current location</strong>
+                <span className="rw-map__popup-detail">
+                  Accuracy about {Math.round(gpsPosition.accuracy ?? 0)} m
+                </span>
+              </Popup>
+            </Marker>
+          </>
+        )}
       </MapContainer>
 
-      {!result && (
-        <div className="rw-map__empty">
-          <div className="rw-map__empty-card">
-            <p className="rw-map__empty-title">Your route appears here</p>
-            <p className="rw-map__empty-text">Add a start and stops, then select Optimize route.</p>
-          </div>
-        </div>
-      )}
-
-      {result && positions.length === 0 && (
-        <div className="rw-map__empty">
-          <div className="rw-map__empty-card">
-            <p className="rw-map__empty-title">No route line available</p>
-            <p className="rw-map__empty-text">Try another nearby stop or optimize again.</p>
-          </div>
-        </div>
-      )}
+      <div className="rw-map__legend" aria-hidden="true">
+        <span className="rw-map__legend-item">
+          <span className="rw-map__legend-dot rw-map__legend-dot--origin">S</span>
+          Start
+        </span>
+        <span className="rw-map__legend-item">
+          <span className="rw-map__legend-dot rw-map__legend-dot--stop">1</span>
+          Stops in order
+        </span>
+        <span className="rw-map__legend-item">
+          <span className={`rw-map__legend-line ${walking ? 'is-walking' : ''}`} />
+          {walking ? 'Walking route' : 'Road route'}
+        </span>
+      </div>
     </div>
   );
 }

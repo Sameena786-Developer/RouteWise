@@ -44,11 +44,12 @@
 }
 
 .rw-map .leaflet-tooltip {
-  background: var(--color-navy-900);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border-strong);
+  background: #0e2a27;
+  color: #ffffff;
+  border: 1px solid rgba(255, 244, 228, 0.32);
   border-radius: var(--radius-xs);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  font-weight: 700;
   box-shadow: var(--shadow-sm);
 }
 
@@ -97,44 +98,72 @@
 .rw-map__popup-detail {
   display: block;
   margin-top: 0.2rem;
-  font-size: 0.7rem;
+  font-size: 0.73rem;
+  font-weight: 600;
 }
 
 .rw-map .leaflet-popup-content-wrapper {
-  background: var(--color-navy-900);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border-strong);
+  background: #0e2a27;
+  color: #ffffff;
+  border: 1px solid rgba(255, 244, 228, 0.32);
   border-radius: var(--radius-sm);
-  font-size: 0.78rem;
-  box-shadow: var(--shadow-md);
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 10px 24px -8px rgba(2, 6, 16, 0.7);
 }
 
 .rw-map .leaflet-popup-tip {
-  background: var(--color-navy-900);
+  background: #0e2a27;
+  border: 1px solid rgba(255, 244, 228, 0.32);
 }
 
 .rw-map .leaflet-popup-content {
   margin: 0.55rem 0.7rem;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
-/* Legend and overlays */
+.rw-map .leaflet-popup-content strong {
+  display: block;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.rw-map .leaflet-popup-content .rw-map__popup-detail {
+  color: #dbe9e5;
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.rw-map .leaflet-popup-close-button {
+  color: #ffffff;
+  opacity: 0.8;
+}
+
+.rw-map .leaflet-popup-close-button:hover {
+  color: #ffb061;
+  opacity: 1;
+}
+
+/* Legend */
 .rw-map__legend {
   position: absolute;
   z-index: 500;
-  top: 0.7rem;
+  bottom: 1.9rem;
   left: 0.7rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 0.7rem;
-  max-width: calc(100% - 1.4rem);
-  padding: 0.4rem 0.6rem;
-  border-radius: var(--radius-sm);
-  background: rgba(11, 20, 38, 0.86);
-  border: 1px solid var(--color-border);
-  backdrop-filter: blur(8px);
-  font-size: 0.68rem;
-  color: var(--color-text-secondary);
+  max-width: calc(100% - 3.4rem);
+  padding: 0.32rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 251, 243, 0.94);
+  border: 1px solid rgba(20, 41, 38, 0.14);
+  box-shadow: 0 4px 12px -6px rgba(10, 20, 18, 0.5);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #23332f;
   pointer-events: none;
 }
 
@@ -183,42 +212,53 @@
   );
 }
 
-.rw-map__empty {
+/* Map toolbar */
+.rw-map__tools {
   position: absolute;
-  z-index: 450;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  background: rgba(11, 20, 38, 0.08);
-  pointer-events: none;
-}
-
-.rw-map__empty-card {
+  z-index: 500;
+  top: 0.7rem;
+  right: 0.7rem;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  padding: 1rem 1.2rem;
-  text-align: center;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background: rgba(11, 20, 38, 0.9);
-  box-shadow: var(--shadow-md);
-  backdrop-filter: blur(6px);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 251, 243, 0.95);
+  border: 1px solid rgba(20, 41, 38, 0.16);
+  box-shadow: 0 6px 16px -8px rgba(10, 20, 18, 0.55);
 }
 
-.rw-map__empty-title {
-  font-size: 1rem;
-  font-weight: 800;
-  color: var(--color-text-primary);
+.rw-map__tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: #253a36;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
-.rw-map__empty-text {
-  max-width: 34ch;
-  font-size: var(--text-small);
-  color: var(--color-text-secondary);
-  line-height: 1.5;
+.rw-map__tools button:hover:not(:disabled) {
+  background: var(--color-accent-tint);
+  color: #8a4a10;
+}
+
+.rw-map__tools button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+/* Current device location */
+.rw-map-marker--gps span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #3c7dd9;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 3px rgba(60, 125, 217, 0.35), 0 2px 6px rgba(2, 6, 16, 0.5);
 }
 
 @media (min-width: 900px) {

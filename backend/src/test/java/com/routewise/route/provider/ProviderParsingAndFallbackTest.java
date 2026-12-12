@@ -187,6 +187,51 @@ class ProviderParsingAndFallbackTest {
     }
 
     @Test
+    void osrmRouteParsesProviderStepsAsTurnByTurnInstructions() throws Exception {
+        OsrmRoutingProvider provider = new OsrmRoutingProvider(RestClient.create(), testProperties(""));
+        String routeJson = """
+                {
+                  "distance": 145000,
+                  "duration": 9600,
+                  "geometry": { "coordinates": [[75.9218, 14.4644], [76.6394, 12.2958]] },
+                  "legs": [
+                    {
+                      "distance": 145000,
+                      "duration": 9600,
+                      "steps": [
+                        {
+                          "distance": 400,
+                          "duration": 85,
+                          "name": "PJ Extension",
+                          "maneuver": { "type": "depart", "modifier": "" },
+                          "geometry": { "coordinates": [[75.9218, 14.4644], [75.9231, 14.4652]] }
+                        },
+                        {
+                          "distance": 144600,
+                          "duration": 9515,
+                          "name": "NH 48",
+                          "maneuver": { "type": "turn", "modifier": "right" },
+                          "geometry": { "coordinates": [[75.9231, 14.4652], [76.6394, 12.2958]] }
+                        }
+                      ]
+                    }
+                  ]
+                }
+                """;
+
+        RouteDirectionsResult directions =
+                provider.parseRoute(objectMapper.readTree(routeJson), 1, List.of());
+
+        assertEquals(1, directions.legs().size());
+        List<RouteDirectionsResult.RouteStep> steps = directions.legs().get(0).steps();
+        assertEquals(2, steps.size());
+        assertTrue(steps.get(0).instruction().contains("Start on PJ Extension"));
+        assertTrue(steps.get(1).instruction().contains("Turn right onto NH 48"));
+        assertEquals("NH 48", steps.get(1).roadName());
+        assertEquals(144600.0, steps.get(1).distanceMeters());
+    }
+
+    @Test
     void geoapifyMatrixThrowsUnroutableWhenCellMissingDistance() throws Exception {
         GeoapifyRoutingProvider provider = new GeoapifyRoutingProvider(RestClient.create(), testProperties("key"));
         String matrixJson = """

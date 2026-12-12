@@ -41,7 +41,11 @@ const TRAILING_VEHICLE =
   /\s+(?:by|using|with|via)\s+(?:car|bike|motorcycle|motorbike|scooter|van|truck|walking|walk|foot)\b.*$/i;
 
 const TRAILING_PRIORITY =
-  /\s+(?:using|with|for)?\s*(?:the\s+)?(?:fastest|quickest|shortest|cheapest|balanced|fuel[-\s]?efficient|cost[-\s]?efficient|min(?:imum)?\s+(?:time|distance|fuel|cost))\b.*$/i;
+  /\s+(?:using|with|for)?\s*(?:the\s+)?(?:(?:min(?:imum)?|max(?:imum)?)\s+(?:travel\s+)?(?:time|distance|fuel(?:\s+consumption|\s+cost)?|cost)|fastest|quickest|shortest|cheapest|balanced|fuel[-\s]?efficient|cost[-\s]?efficient)\b.*$/i;
+
+// A clause that only names an optimization preference is not a stop.
+const PREFERENCE_ONLY =
+  /^(?:for\s+)?(?:the\s+)?(?:(?:min(?:imum)?|max(?:imum)?)\s+(?:travel\s+)?(?:time|distance|fuel(?:\s+consumption|\s+cost)?|cost)|fastest|quickest|shortest|cheapest|balanced|fuel[-\s]?efficient|cost[-\s]?efficient)\b/i;
 
 const STOP_PREFIX = /^(?:to|then|and\s+then|stop\s+at|stop|deliver\s+to|drop\s+at|go\s+to|visit)\s+/i;
 
@@ -142,6 +146,18 @@ function parseClause(clause) {
     .trim();
   if (!text || isNoiseStop(text)) {
     return null;
+  }
+
+  // Remove a preference phrase, but keep any place that follows it.
+  const preference = PREFERENCE_ONLY.exec(text);
+  if (preference) {
+    text = text
+      .slice(preference[0].length)
+      .replace(/^\s*(?:route|path|way|to)\b\s*/i, '')
+      .trim();
+    if (!text || isNoiseStop(text)) {
+      return null;
+    }
   }
 
   const fromMatch = /\bfrom\s+(.+)$/i.exec(text);

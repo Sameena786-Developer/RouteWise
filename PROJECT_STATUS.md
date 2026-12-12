@@ -100,6 +100,39 @@
 - OSM public map tiles remain suitable for light development use only.
 - Web Speech API voice input needs a Chromium-based browser; typed commands work everywhere.
 
+## Session 5 handoff (GPS, drag-and-drop, map controls, turn-by-turn)
+### Completed
+- Desktop planner is a fixed two-column workspace: the left panel scrolls on its own and the map card stays full height. The map loses the dark empty-state overlay. Compact controls add zoom in, zoom out, today's location and reset view.
+- GPS: `useGeolocation` uses the browser Geolocation API for one-off reads and optional `watchPosition` tracking. The planner can set the start from the current location and shows a GPS marker, accuracy circle, accuracy value and last update time. Reverse geocoding uses the existing endpoint; if it fails, the real GPS coordinates are used with a clear note. The map moves only when the user presses the locate control.
+- Delivery stops can be reordered by drag and drop or with the existing arrow buttons.
+- Turn-by-turn directions: OSRM and Geoapify routing steps are parsed into `steps` on each route leg and shown in collapsible sections per stop and for the return leg.
+- Voice commands now ask for a manual choice when the first geocoder result shares no word with the spoken name and other candidates exist, instead of silently selecting it.
+
+### Files changed
+- `frontend/src/hooks/useGeolocation.js` (new)
+- `frontend/src/components/maps/RouteMap.jsx`, `RouteMap.css`
+- `frontend/src/pages/planner/PlannerPage.jsx`, `PlannerPage.css`
+- `frontend/src/components/planner/PlannerForm.jsx`, `PlannerForm.css`, `DestinationList.jsx`, `VoiceCommandBar.jsx`, `ResultsPanel.jsx`, `ResultsPanel.css`
+- `backend/src/main/java/com/routewise/route/provider/RouteDirectionsResult.java`, `OsrmRoutingProvider.java`, `GeoapifyRoutingProvider.java`
+- `backend/src/main/java/com/routewise/route/dto/RouteOptimizeResponse.java`, `backend/src/main/java/com/routewise/route/service/RoutePlanningService.java`
+- `backend/src/test/java/com/routewise/route/provider/ProviderParsingAndFallbackTest.java`
+- `docs/api-contracts/ROUTES_API.md`
+
+### Verification
+- `cd frontend && npm test -- --run` -> 4 files, 29 tests, 29 passed. New test covers an optimization phrase that must not become a stop.
+- `npm run build` -> passed (1683 modules).
+- `cd backend && mvn -q test` -> 34 tests, 34 passed, 0 failures, including the new OSRM step parsing test.
+- Browser at 1440x900, 1366x768 and 390x844: map top equals panel top, panel scrolls on its own, no horizontal overflow, 4 map controls, no dark map overlay.
+- Typed command `Start from Harihar. Add Bengaluru. Find the fastest route.` -> real 281 km / 3 h 32 min OSRM route, S and 1 markers, 31 turn-by-turn steps.
+- Two-stop Davangere route -> S,1,2 markers, 20.0 km, 23 min, road geometry and directions. Drag-and-drop reorder changed the stop order. The ambiguous `Government First Grade College Shabanur` command asked for a manual choice instead of selecting Jagaluru silently.
+- GPS failure path: permission/timeout error is shown and the origin is unchanged; no fabricated location.
+
+### Known limitations
+- Real device GPS success and real microphone input cannot be verified in this environment; both need a normal browser with permission.
+- The running backend on port 8080 is the earlier build; restart it to serve turn-by-turn `steps`.
+- Public OSRM/Nominatim/Overpass services remain shared demo infrastructure.
+- Temporary check account `ui.check.s5@example.com` exists in `routewise_db`.
+
 ## NEXT
 **Phase 5: assistant and explanation backend**
 Define `/api/v1/assistant/**` contract, then add LLM explanation with a deterministic template fallback. After that, journeys/history persistence (`/api/v1/journeys/**`) for the dashboard. Do not change the Phase 4 contract fields without a documented decision.

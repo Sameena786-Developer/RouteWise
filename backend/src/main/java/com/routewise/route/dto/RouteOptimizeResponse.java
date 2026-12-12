@@ -31,7 +31,20 @@ public record RouteOptimizeResponse(
             double durationSeconds,
             Double estimatedFuelLiters,
             Double estimatedCostInr,
-            List<double[]> coordinates
+            List<double[]> coordinates,
+            List<RouteStep> steps
+    ) {
+    }
+
+    /**
+     * Provider-returned navigation step for turn-by-turn display.
+     */
+    public record RouteStep(
+            String instruction,
+            String roadName,
+            String maneuver,
+            double distanceMeters,
+            double durationSeconds
     ) {
     }
 

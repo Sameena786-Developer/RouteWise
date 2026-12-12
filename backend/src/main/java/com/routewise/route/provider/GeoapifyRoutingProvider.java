@@ -175,10 +175,29 @@ public class GeoapifyRoutingProvider implements RoutingProvider {
             for (int i = 0; i < legsNode.size(); i++) {
                 JsonNode leg = legsNode.path(i);
                 List<double[]> legCoords = i < legPolylines.size() ? legPolylines.get(i) : List.of();
+                List<RouteDirectionsResult.RouteStep> steps = new ArrayList<>();
+                for (JsonNode step : leg.path("steps")) {
+                    String instruction = step.path("instruction").path("text").asText("");
+                    if (instruction.isBlank()) {
+                        instruction = step.path("instruction").path("instruction").asText("");
+                    }
+                    if (instruction.isBlank()) {
+                        instruction = step.path("instruction").asText("");
+                    }
+                    String name = step.path("name").asText("");
+                    steps.add(new RouteDirectionsResult.RouteStep(
+                            instruction,
+                            name,
+                            step.path("type").asText(""),
+                            step.path("distance").asDouble(0.0),
+                            step.path("time").asDouble(0.0)
+                    ));
+                }
                 legs.add(new RouteDirectionsResult.LegGeometry(
                         leg.path("distance").asDouble(0.0),
                         leg.path("time").asDouble(0.0),
-                        legCoords
+                        legCoords,
+                        steps
                 ));
             }
         }

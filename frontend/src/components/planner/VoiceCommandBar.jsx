@@ -16,6 +16,7 @@ export function VoiceCommandBar({
   onApply,
   applyMessage,
   unresolved,
+  ambiguous,
 }) {
   const [text, setText] = useState('');
 
@@ -25,8 +26,11 @@ export function VoiceCommandBar({
     }
   }, [transcript]);
 
+  // Use the spoken transcript when the user did not type in the box.
+  const spokenText = (transcript || '').trim();
+  const value = text.trim() || spokenText;
+
   function handleApply() {
-    const value = text.trim();
     if (!value) {
       return;
     }
@@ -77,7 +81,7 @@ export function VoiceCommandBar({
           type="button"
           className="rw-voice__apply"
           onClick={handleApply}
-          disabled={disabled || !text.trim()}
+          disabled={disabled || !value}
         >
           <Play size={13} aria-hidden="true" />
           Apply
@@ -101,6 +105,22 @@ export function VoiceCommandBar({
         <p className="rw-voice__status rw-voice__status--error">
           Not found, please select manually: {unresolved.join(', ')}
         </p>
+      )}
+      {ambiguous?.length > 0 && (
+        <div className="rw-voice__choices">
+          <p className="rw-voice__status">More than one place matched. Pick the correct one:</p>
+          {ambiguous.map((match) => (
+            <div key={match.text} className="rw-voice__status">
+              <strong>{match.text}</strong>
+              {match.options.map((option) => (
+                <span key={`${option.placeId || option.label}-${option.latitude}`}>
+                  {option.label}
+                  {option.formattedAddress ? ` — ${option.formattedAddress}` : ''}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

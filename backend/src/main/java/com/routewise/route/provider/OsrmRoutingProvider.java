@@ -128,6 +128,7 @@ public class OsrmRoutingProvider implements RoutingProvider {
 
         for (JsonNode leg : legsNode) {
             List<double[]> legCoords = new ArrayList<>();
+            List<RouteDirectionsResult.RouteStep> steps = new ArrayList<>();
             for (JsonNode step : leg.path("steps")) {
                 List<double[]> stepCoords = extractLatLonList(step.path("geometry").path("coordinates"));
                 for (double[] pt : stepCoords) {
@@ -137,11 +138,25 @@ public class OsrmRoutingProvider implements RoutingProvider {
                         legCoords.add(pt);
                     }
                 }
+
+                String type = step.path("maneuver").path("type").asText("");
+                String modifier = step.path("maneuver").path("modifier").asText("");
+                String name = step.path("name").asText("");
+                String ref = step.path("ref").asText("");
+                String roadLabel = !name.isBlank() ? name : ref;
+                steps.add(new RouteDirectionsResult.RouteStep(
+                        buildInstruction(type, modifier, roadLabel),
+                        roadLabel,
+                        type,
+                        step.path("distance").asDouble(0.0),
+                        step.path("duration").asDouble(0.0)
+                ));
             }
             legs.add(new RouteDirectionsResult.LegGeometry(
                     leg.path("distance").asDouble(0.0),
                     leg.path("duration").asDouble(0.0),
-                    legCoords
+                    legCoords,
+                    steps
             ));
         }
 
@@ -167,6 +182,25 @@ public class OsrmRoutingProvider implements RoutingProvider {
             }
         }
         return pts;
+    }
+
+    private static String buildInstruction(String type, String modifier, String roadLabel) {
+        String road = roadLabel == null || roadLabel.isBlank() ? "the road" : roadLabel;
+        String turn = modifier == null || modifier.isBlank() ? "" : modifier.replace('_', ' ');
+        return switch (type) {
+            case "depart" -> "Start on " + road;
+            case "arrive" -> "Arrive at the stop";
+            case "roundabout", "rotary" -> "Take the roundabout onto " + road;
+            case "merge" -> "Merge onto " + road;
+            case "fork" -> "Keep " + (turn.isBlank() ? "straight" : turn) + " onto " + road;
+            case "on ramp", "off ramp" -> "Take the ramp onto " + road;
+            case "new name", "continue" -> "Continue on " + road;
+            case "turn" -> "Turn " + (turn.isBlank() ? "ahead" : turn) + " onto " + road;
+            case "end of road" -> "At the end of the road, turn " + (turn.isBlank() ? "ahead" : turn) + " onto " + road;
+            default -> turn.isBlank()
+                    ? "Continue on " + road
+                    : "Go " + turn + " onto " + road;
+        };
     }
 
     private static String formatCoordinates(List<LocationPointDto> locations) {

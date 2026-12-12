@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, Route } from 'lucide-react';
+import { Loader2, LocateFixed, Route } from 'lucide-react';
 import { LocationAutocomplete } from './LocationAutocomplete';
 import { DestinationList } from './DestinationList';
 import { VehicleSelector } from './VehicleSelector';
@@ -30,6 +30,9 @@ export function PlannerForm({
   disabled,
   loading,
   onSubmit,
+  onUseCurrentLocation,
+  locating,
+  gpsSupported = true,
 }) {
   const limits = config.limits;
   const originError = errors.find((item) => item.field === 'origin')?.message;
@@ -62,6 +65,25 @@ export function PlannerForm({
           disabled={disabled}
           fieldError={originError}
         />
+
+        <div className="rw-field__actions">
+          <button
+            type="button"
+            className="rw-locate"
+            onClick={onUseCurrentLocation}
+            disabled={disabled || locating || !gpsSupported}
+          >
+            {locating ? (
+              <Loader2 size={14} className="rw-spin" aria-hidden="true" />
+            ) : (
+              <LocateFixed size={14} aria-hidden="true" />
+            )}
+            {locating ? 'Finding your location…' : 'Use my current location'}
+          </button>
+          {!gpsSupported && (
+            <span className="rw-field__hint">This browser does not provide device location.</span>
+          )}
+        </div>
 
         <DestinationList
           destinations={destinations}
