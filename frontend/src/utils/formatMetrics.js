@@ -15,11 +15,13 @@ const inrDetailedFormatter = new Intl.NumberFormat('en-IN', {
  * Formats provider road distance. Values below one kilometre use metres.
  */
 export function formatDistance(meters) {
-  if (!Number.isFinite(meters)) {
+  if (!Number.isFinite(meters) || meters < 0) {
     return '—';
   }
-  if (meters < 1000) {
-    return `${Math.round(meters)} m`;
+  // Round first, so 999.6 m shows "1.0 km" and never "1000 m".
+  const roundedMeters = Math.round(meters);
+  if (roundedMeters < 1000) {
+    return `${roundedMeters} m`;
   }
   const km = meters / 1000;
   return `${km.toFixed(km >= 100 ? 0 : 1)} km`;

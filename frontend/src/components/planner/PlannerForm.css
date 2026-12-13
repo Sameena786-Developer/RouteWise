@@ -606,14 +606,14 @@
   line-height: 1.45;
 }
 
+/* The submit button sits in the normal flow. A sticky button used to cover the
+   last stop controls, so clicks landed on Optimize instead of the button below. */
 .rw-planner-form__submit {
-  position: sticky;
-  bottom: -0.15rem;
   width: 100%;
+  margin-top: 0.25rem;
   padding-block: 0.8rem;
   font-size: var(--text-nav);
   border-radius: var(--radius-sm);
-  box-shadow: 0 -10px 14px -12px rgba(2, 6, 16, 0.9);
 }
 
 .rw-planner-form__footnote {

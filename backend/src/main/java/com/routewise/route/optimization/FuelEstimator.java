@@ -59,18 +59,34 @@ public class FuelEstimator {
         return new ResolvedAssumptions(true, efficiency, fuelPrice, note);
     }
 
+    /**
+     * Fuel in litres = road kilometres / vehicle efficiency (km per litre).
+     * Returns null instead of NaN or Infinity when an input is not usable.
+     */
     public Double estimateFuelLiters(double distanceMeters, ResolvedAssumptions assumptions) {
         if (!assumptions.applicable() || assumptions.efficiencyKmPerLiter() == null) {
             return null;
         }
+        double efficiency = assumptions.efficiencyKmPerLiter();
+        if (!Double.isFinite(efficiency) || efficiency <= 0.0 || !Double.isFinite(distanceMeters)) {
+            return null;
+        }
         double km = Math.max(0.0, distanceMeters) / 1000.0;
-        return km / assumptions.efficiencyKmPerLiter();
+        return km / efficiency;
     }
 
+    /**
+     * Fuel cost in INR = litres x price per litre.
+     * Returns null instead of NaN or Infinity when an input is not usable.
+     */
     public Double estimateCostInr(Double fuelLiters, ResolvedAssumptions assumptions) {
         if (!assumptions.applicable() || fuelLiters == null || assumptions.fuelPriceInrPerLiter() == null) {
             return null;
         }
-        return fuelLiters * assumptions.fuelPriceInrPerLiter();
+        double price = assumptions.fuelPriceInrPerLiter();
+        if (!Double.isFinite(price) || price < 0.0 || !Double.isFinite(fuelLiters)) {
+            return null;
+        }
+        return fuelLiters * price;
     }
 }

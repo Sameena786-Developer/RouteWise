@@ -96,6 +96,14 @@ export function ResultsPanel({ result, config }) {
         </p>
       )}
 
+      {!walking && summary.fuelAssumptions?.applicable && (
+        <p className="rw-results__inline-note">
+          Fuel and cost use {summary.fuelAssumptions.efficiencyKmPerLiter} km/L at{' '}
+          {formatCurrency(summary.fuelAssumptions.fuelPriceInrPerLiter, { detailed: true })} per
+          litre. These are the assumptions for the estimate, not live fuel pump prices.
+        </p>
+      )}
+
       <section className="rw-results__section">
         <h3 className="rw-results__heading">
           <Waypoints size={16} aria-hidden="true" />

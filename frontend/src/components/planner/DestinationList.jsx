@@ -18,6 +18,7 @@ export function DestinationList({
   onAdd,
   onRemove,
   onMove,
+  typing = null,
 }) {
   const atLimit = destinations.length >= maxDestinations;
   const [dragIndex, setDragIndex] = useState(null);
@@ -98,6 +99,7 @@ export function DestinationList({
                 minQueryLength={minQueryLength}
                 disabled={disabled}
                 fieldError={errorFor(index)}
+                typingText={typing?.stopId === stop.id ? typing.text : null}
               />
             </div>
             <div className="rw-stops__actions">
@@ -125,9 +127,11 @@ export function DestinationList({
                 type="button"
                 className="rw-icon-button rw-icon-button--danger"
                 onClick={() => onRemove(stop.id)}
-                disabled={disabled || destinations.length <= 1}
-                aria-label={`Remove stop ${index + 1}`}
-                title={destinations.length <= 1 ? 'Keep at least one stop' : 'Remove stop'}
+                disabled={disabled}
+                aria-label={
+                  destinations.length <= 1 ? `Clear stop ${index + 1}` : `Remove stop ${index + 1}`
+                }
+                title={destinations.length <= 1 ? 'Clear this stop' : 'Remove stop'}
               >
                 <Trash2 size={14} aria-hidden="true" />
               </button>

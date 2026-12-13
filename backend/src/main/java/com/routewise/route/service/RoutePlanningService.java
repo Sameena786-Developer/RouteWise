@@ -59,6 +59,7 @@ public class RoutePlanningService {
         );
 
         RouteMatrixResult matrix = routingGatewayService.fetchMatrix(allLocations, request.vehicleType());
+        validateProviderMatrix(matrix);
 
         RouteOptimizationEngine.OptimizationResult optResult = optimizationEngine.optimize(
                 allLocations,
@@ -118,8 +119,14 @@ public class RoutePlanningService {
             );
         }
 
-        double totalDistance = directions.totalDistanceMeters();
-        double totalDuration = directions.totalDurationSeconds();
+        // Totals are the sum of the same per-leg measurements listed in the results,
+        // so the summary distance and duration always match the stop legs.
+        double totalDistance = 0.0;
+        double totalDuration = 0.0;
+        for (RouteDirectionsResult.LegGeometry leg : directions.legs()) {
+            totalDistance += requireMetric(leg.distanceMeters(), "road distance");
+            totalDuration += requireMetric(leg.durationSeconds(), "travel duration");
+        }
         Double totalFuel = fuelEstimator.estimateFuelLiters(totalDistance, fuelAssumptions);
         Double totalCost = fuelEstimator.estimateCostInr(totalFuel, fuelAssumptions);
 
@@ -159,7 +166,7 @@ public class RoutePlanningService {
                                 fuelAssumptions.note()
                         ),
                         new RouteOptimizeResponse.MetricIntegrity(
-                                "Provider road-network distance (" + directions.providerName() + ")",
+                                "Sum of provider road-network leg distances (" + directions.providerName() + ")",
                                 "Provider static road-network duration estimate (" + directions.providerName() + "); excludes live traffic.",
                                 fuelAssumptions.applicable()
                                         ? "Deterministic estimate from road distance and configured vehicle/fuel assumptions."
@@ -194,6 +201,40 @@ public class RoutePlanningService {
                 ),
                 null
         );
+    }
+
+    /**
+     * Rejects provider matrices that contain missing, negative, NaN, or infinite values,
+     * so a broken provider answer can never become a wrong distance or fuel figure.
+     */
+    private static void validateProviderMatrix(RouteMatrixResult matrix) {
+        double[][] distances = matrix.distanceMeters();
+        double[][] durations = matrix.durationSeconds();
+        int n = distances == null ? 0 : distances.length;
+        if (n == 0 || durations == null || durations.length != n) {
+            throw invalidProviderData("Routing provider returned an incomplete distance matrix");
+        }
+        for (int i = 0; i < n; i++) {
+            if (distances[i] == null || distances[i].length != n
+                    || durations[i] == null || durations[i].length != n) {
+                throw invalidProviderData("Routing provider returned an incomplete distance matrix row");
+            }
+            for (int j = 0; j < n; j++) {
+                requireMetric(distances[i][j], "road distance");
+                requireMetric(durations[i][j], "travel duration");
+            }
+        }
+    }
+
+    private static double requireMetric(double value, String label) {
+        if (!Double.isFinite(value) || value < 0.0) {
+            throw invalidProviderData("Routing provider returned an invalid " + label + ": " + value);
+        }
+        return value;
+    }
+
+    private static ApiException invalidProviderData(String message) {
+        return new ApiException(HttpStatus.BAD_GATEWAY, "PROVIDER_INVALID_DATA", message);
     }
 
     private static List<RouteOptimizeResponse.RouteStep> mapSteps(

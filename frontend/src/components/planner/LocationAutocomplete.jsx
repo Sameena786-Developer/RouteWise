@@ -17,6 +17,7 @@ export function LocationAutocomplete({
   limit = 6,
   disabled = false,
   fieldError,
+  typingText = null,
 }) {
   const { query, setQuery, suggestions, loading, error, reset } = useLocationAutocomplete({
     enabled: !disabled,
@@ -28,6 +29,7 @@ export function LocationAutocomplete({
   const containerRef = useRef(null);
   const queryRef = useRef(query);
   const appliedValueRef = useRef(null);
+  const userEditingRef = useRef(false);
   const listboxId = `${id}-listbox`;
 
   useEffect(() => {
@@ -41,11 +43,36 @@ export function LocationAutocomplete({
       if (value.label && value.label !== queryRef.current) {
         setQuery(value.label);
       }
+      // A place was applied from outside (voice, GPS, demo). Hide the list.
+      setOpen(false);
+      setActiveIndex(-1);
     }
     if (!value) {
       appliedValueRef.current = null;
+      // Typing in a field that had a selection also clears the value. Keep the
+      // typed text then, and only empty the field for an outside clear such as
+      // a stop delete.
+      if (userEditingRef.current) {
+        userEditingRef.current = false;
+      } else if (queryRef.current) {
+        reset();
+      }
     }
-  }, [value, setQuery]);
+  }, [value, reset, setQuery]);
+
+  // The demo tour types into the field through this prop. It only changes the
+  // visible text; a real suggestion still comes from the autocomplete service.
+  useEffect(() => {
+    if (typeof typingText !== 'string') {
+      return;
+    }
+    appliedValueRef.current = null;
+    setQuery(typingText);
+    setActiveIndex(-1);
+    if (typingText.trim().length >= minQueryLength) {
+      setOpen(true);
+    }
+  }, [typingText, minQueryLength, setQuery]);
 
   const handleSelect = useCallback(
     (suggestion) => {
@@ -64,6 +91,7 @@ export function LocationAutocomplete({
     setOpen(true);
     setActiveIndex(-1);
     if (value) {
+      userEditingRef.current = true;
       onClear?.();
     }
   }

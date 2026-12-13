@@ -33,6 +33,7 @@ export function PlannerForm({
   onUseCurrentLocation,
   locating,
   gpsSupported = true,
+  typing = null,
 }) {
   const limits = config.limits;
   const originError = errors.find((item) => item.field === 'origin')?.message;
@@ -64,6 +65,7 @@ export function PlannerForm({
           minQueryLength={limits.minQueryLength}
           disabled={disabled}
           fieldError={originError}
+          typingText={typing?.field === 'origin' ? typing.text : null}
         />
 
         <div className="rw-field__actions">
@@ -96,6 +98,7 @@ export function PlannerForm({
           onAdd={onAddDestination}
           onRemove={onRemoveDestination}
           onMove={onMoveDestination}
+          typing={typing?.field === 'stop' ? typing : null}
         />
 
         <label className="rw-checkbox">

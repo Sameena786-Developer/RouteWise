@@ -215,6 +215,7 @@ export function RouteMap({
                 lineCap: 'round',
                 lineJoin: 'round',
                 dashArray: walking ? '10 9' : undefined,
+                className: walking ? undefined : 'rw-route-line',
               }}
             />
           </>

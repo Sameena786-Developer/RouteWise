@@ -195,6 +195,22 @@ class OptimizationEngineTest {
         assertNull(fuelEstimator.estimateCostInr(1.5, walking));
     }
 
+    @Test
+    void fuelAndCostFollowDistanceEfficiencyAndPrice() {
+        FuelEstimator fuelEstimator = new FuelEstimator(null);
+        FuelEstimator.ResolvedAssumptions car = new FuelEstimator.ResolvedAssumptions(true, 15.0, 102.0, "test");
+
+        // 76.4 km at 15 km/L = 5.0933 L; at 102 INR/L = 519.52 INR.
+        assertEquals(5.0933333, fuelEstimator.estimateFuelLiters(76_400.0, car), 1e-6);
+        assertEquals(519.52, fuelEstimator.estimateCostInr(5.0933333, car), 0.01);
+
+        // Bad assumptions must not leak NaN or Infinity into the response.
+        FuelEstimator.ResolvedAssumptions zeroEfficiency =
+                new FuelEstimator.ResolvedAssumptions(true, 0.0, 102.0, "bad");
+        assertNull(fuelEstimator.estimateFuelLiters(10_000.0, zeroEfficiency));
+        assertNull(fuelEstimator.estimateCostInr(Double.NaN, car));
+    }
+
     private static List<Integer> bruteForceBest(double[][] weights, boolean roundTrip) {
         int k = weights.length - 1;
         List<Integer> items = new ArrayList<>();

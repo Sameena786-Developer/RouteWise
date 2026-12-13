@@ -239,7 +239,170 @@
   color: #e4f1ed;
 }
 
+/* Demo tour control in the page header */
+.rw-demo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--color-border-accent);
+  border-radius: 999px;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+  font-size: var(--text-small);
+  font-weight: 800;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast),
+    color var(--transition-fast), transform var(--transition-fast);
+}
+
+.rw-demo-button:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.rw-demo-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Demo tour card that floats over the map */
+.rw-demo-card {
+  position: absolute;
+  z-index: 600;
+  top: 3.2rem;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: min(320px, calc(100% - 9.5rem));
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-accent);
+  background: rgba(255, 251, 243, 0.97);
+  box-shadow: var(--shadow-md);
+  animation: rwDemoIn 320ms var(--ease-out) both;
+}
+
+@keyframes rwDemoIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rw-demo-card.is-done {
+  border-color: rgba(28, 128, 116, 0.45);
+}
+
+.rw-demo-card.is-error {
+  border-color: rgba(207, 106, 76, 0.55);
+}
+
+.rw-demo-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rw-demo-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #8a4a10;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rw-demo-card.is-done .rw-demo-card__badge {
+  color: #17564e;
+}
+
+.rw-demo-card.is-error .rw-demo-card__badge {
+  color: var(--color-error-text);
+}
+
+.rw-demo-card__close {
+  padding: 0.15rem 0.45rem;
+  border: 1px solid rgba(20, 41, 38, 0.18);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: #354743;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.rw-demo-card__close:hover {
+  border-color: var(--color-accent);
+  color: #8a4a10;
+}
+
+.rw-demo-card__caption {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #23332f;
+}
+
+.rw-demo-card__summary {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.4;
+  color: #17564e;
+  font-variant-numeric: tabular-nums;
+}
+
+.rw-demo-card__bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(20, 41, 38, 0.12);
+  overflow: hidden;
+}
+
+.rw-demo-card__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background-image: var(--gradient-accent);
+  transition: width var(--transition-base);
+}
+
+.rw-demo-card__replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  margin-top: 0.1rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--color-border-accent);
+  border-radius: 999px;
+  background: var(--color-accent-tint);
+  color: #8a4a10;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.rw-demo-card__replay:hover {
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
 .rw-planner-page__map-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;

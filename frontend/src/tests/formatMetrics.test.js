@@ -9,6 +9,8 @@ import {
 describe('formatMetrics', () => {
   it('formats metres and kilometres', () => {
     expect(formatDistance(850)).toBe('850 m');
+    expect(formatDistance(999.6)).toBe('1.0 km');
+    expect(formatDistance(-5)).toBe('—');
     expect(formatDistance(12400)).toBe('12.4 km');
     expect(formatDistance(245000)).toBe('245 km');
     expect(formatDistance(null)).toBe('—');

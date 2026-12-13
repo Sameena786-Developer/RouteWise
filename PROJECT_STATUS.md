@@ -15,6 +15,8 @@
 - [x] Phase 4: frontend planner at `/planner` with autocomplete, vehicle/priority selection, interactive Leaflet map, results panel, command bar, stale-result handling and unit tests
 - [x] Session 4: OpenStreetMap Nominatim + Overpass providers, Karnataka/Davanagere ranking, full-page scrolling fix, voice `optimize` and `remove last` actions
 - [x] Session 5: voice commands apply automatically after speech ends, ambiguity choices are clickable, map markers follow the current form stops, planner visual consistency pass
+- [x] Session 6: stop delete and field clear fixed (sticky submit overlap, stale input text), animated real-data demo tour with route draw-in and marker pop
+- [x] Session 7: calculation audit (distance, duration, fuel, cost), summary totals taken from validated legs, invalid provider data rejected, fuel assumptions shown with the results
 
 ## Session 3 fix (asymmetric 2-opt)
 - Failing test: `OptimizationEngineTest.twoOptImprovesAsymmetricPathWithoutSymmetryBug`.
@@ -44,6 +46,51 @@
 - Live browser at 1440x900 with backend on 8080 and frontend on 5173: typed origin Davanagere and stop Ranebennur bus stand; map showed S and 1 draft markers and refitted. Optimize returned 43.2 km / 35 min, road line and results. Changing the vehicle marked the result stale and the map returned to draft markers.
 - Voice auto-apply wiring checked with a stub `SpeechRecognition`: final transcript filled the box, applied without a click, and showed clickable ambiguous choices. Choosing a result set the field and optimized the route. Real microphone audio was not available in the test Chromium; it reported `network` for speech service.
 - Temporary check account `voice.visual.check@example.com` exists in `routewise_db`.
+
+## Session 6 handoff (delete/clear fix and demo tour)
+### Completed
+- Delete and clear fix. The form submit button was `position: sticky`, so it covered the bottom of the scrolling panel and clicks on the controls under it (Add destination, stop actions) reached Optimize instead. The button now sits in normal flow at the end of the form.
+- The stop delete button was disabled while only one stop existed, so it looked broken. It now always works: with two or more stops it removes the stop, and with one stop it clears that stop and keeps the row so the form stays valid. Its label and tooltip change to "Clear stop" in that case.
+- Clearing a place from outside (stop delete, parent reset) now also empties the visible input text. Before, the old name stayed in the box and the delete looked ignored. Typing still survives the automatic value clear, because user edits set a guard flag.
+- A place set from outside (voice, GPS, demo) now closes the suggestion list instead of leaving it open.
+- Demo tour: a "Watch demo" button in the planner header runs a scripted tour with real services. It clears the form, types `Davanagere`, then `Harihar`, `Ranebennur` and `Byadgi`, picks the first real autocomplete result for each, selects Car with Minimum Travel Distance, and runs the real optimization. A card over the map shows the step number, a caption, a progress bar, the final distance and time, and Stop / Play again controls. No recorded or fabricated data is used.
+- Map motion: the road line draws itself when a fresh route arrives and markers pop in. Both animations respect `prefers-reduced-motion`.
+
+### Files changed
+- `frontend/src/components/planner/LocationAutocomplete.jsx` (typing prop, outside clear, list close, typing guard)
+- `frontend/src/components/planner/PlannerForm.jsx`, `DestinationList.jsx`, `PlannerForm.css` (typing props, enabled delete, non-sticky submit)
+- `frontend/src/pages/planner/PlannerPage.jsx`, `PlannerPage.css` (demo tour, demo card and button styles, stopped submit)
+- `frontend/src/components/maps/RouteMap.jsx`, `RouteMap.css` (route draw-in, marker pop, reduced motion)
+
+### Verification
+- `cd frontend && npm test -- --run` -> 4 files, 29 tests, 29 passed.
+- `npm run build` -> passed (1683 modules).
+- Live browser at 1440x900 with backend on 8080 and MySQL: Watch demo cleared the planner, typed the start, added three stops, ran the real optimization and showed `76.4 km · 1 h 9 min · optimized order` with drawn road line, S and 1..3 markers and the results panel. Screenshot review showed the demo card centered at the top of the map and fully readable.
+- Delete check: a stop with a selected place is removed by the trash button; the last remaining stop clears its field and the row stays.
+- Clear and typing check: the X button empties the origin; typing one more character after a selection keeps the typed text (`Davanagerea`).
+- Not verified: real microphone speech, real device GPS, and the visual look on phone widths for the new demo card.
+
+## Session 7 handoff (calculation audit and guard rails)
+### What the numbers mean
+- Distance and duration come only from the routing provider road network: Geoapify when its key is set, otherwise the public OSRM demo server. No straight-line or guessed distance is shown.
+- Fuel in litres = road kilometres / efficiency (km/L). Fuel cost = litres x fuel price (INR/L). Defaults come from `routewise.fuel` in `application.yml`: car 15 km/L, motorcycle 45 km/L, van 11 km/L, fuel 102 INR/L. Both can be overridden per request and are not live pump prices.
+- Walking mode has no fuel or cost, because it uses no fuel.
+
+### Audit result
+- The arithmetic was already correct (metres -> km, litres, INR). Checked against the live public OSRM server for Davanagere -> Harihar -> Ranebennur -> Byadgi with real town coordinates: route total 72,282 m and 3,930 s; legs 21,252 + 30,781 + 20,249 m; 72.3 km at 15 km/L = 4.82 L, at 102 INR/L = 492 INR. The app formula gives the same values.
+- A different demo figure is caused by the place the geocoder picks for a town name, not by the arithmetic. Confirm the stop point when a distance looks too long.
+
+### Changes
+- `RoutePlanningService`: the summary distance and duration are now the sum of the same provider legs that the results list show. A provider matrix or leg with a missing, negative, NaN or infinite value is rejected with `PROVIDER_INVALID_DATA` (502), so a broken provider answer can never become a wrong distance or fuel figure.
+- `FuelEstimator`: returns null instead of NaN or Infinity for unusable efficiency, price, fuel or distance inputs.
+- `ResultsPanel`: shows the efficiency and fuel price used for the fuel and cost estimate, so the user can check the figures.
+- `formatMetrics.formatDistance`: 999.6 m now shows `1.0 km`, not `1000 m`; negative values show a dash.
+- Demo card: the final line named a missing field and always said "optimized". It now says `optimal` for Held-Karp and `heuristic` for the larger-stop heuristic.
+
+### Verification
+- `cd backend; mvn -q -Dtest=OptimizationEngineTest test` -> passed. New test pins 76.4 km at 15 km/L = 5.0933 L, 102 INR/L = 519.52 INR, and rejects zero efficiency and NaN fuel.
+- `cd frontend; npm test -- --run` -> 4 files, 29 tests, 29 passed. `npm run build` -> passed.
+- Not checked in the browser after this change: the fuel assumption line and the corrected demo line need a backend restart and one demo run.
 
 ## Phase 4 handoff (frontend planner and interactive map)
 ### Completed

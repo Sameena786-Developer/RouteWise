@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  Check,
   Loader2,
   LocateFixed,
+  PlayCircle,
   Radio,
   RefreshCw,
   Route,
@@ -20,11 +22,24 @@ import {
   validatePlannerInput,
 } from '../../utils/plannerValidation';
 import { parsePlannerCommand } from '../../utils/parsePlannerCommand';
+import { formatDistance, formatDuration } from '../../utils/formatMetrics';
 import { PlannerForm } from '../../components/planner/PlannerForm';
 import { VoiceCommandBar } from '../../components/planner/VoiceCommandBar';
 import { ResultsPanel } from '../../components/planner/ResultsPanel';
 import { RouteMap } from '../../components/maps/RouteMap';
 import '../planner/PlannerPage.css';
+
+// Demo tour: real autocomplete and real routing calls, typed out step by step.
+const DEMO_START = 'Davanagere';
+const DEMO_STOPS = ['Harihar', 'Ranebennur', 'Byadgi'];
+const DEMO_TOTAL_STEPS = 1 + DEMO_STOPS.length + 1;
+const DEMO_TYPE_SPEED_MS = 65;
+
+function wait(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 const ERROR_GUIDANCE = {
   UNAUTHORIZED: 'Your session expired. Sign in again to plan a route.',
@@ -60,9 +75,19 @@ export function PlannerPage() {
   const [ambiguous, setAmbiguous] = useState([]);
   const [gpsNote, setGpsNote] = useState('');
   const [gpsFocusToken, setGpsFocusToken] = useState(0);
+  const [demo, setDemo] = useState({ status: 'idle', step: 0, total: DEMO_TOTAL_STEPS, caption: '', summary: '' });
+  const [demoTyping, setDemoTyping] = useState(null);
 
   const initialisedRef = useRef(false);
   const nextStopIdRef = useRef(2);
+  const demoAbortRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      demoAbortRef.current = true;
+    },
+    []
+  );
 
   useEffect(() => {
     if (!config || initialisedRef.current) {
@@ -120,7 +145,13 @@ export function PlannerPage() {
   }
 
   function handleRemoveDestination(id) {
+    setErrors((prev) => prev.filter((item) => !item.field.startsWith('destination-')));
     if (destinations.length <= 1) {
+      // Keep one input row so the form stays valid, but empty the only stop.
+      setDestinations((prev) =>
+        prev.map((stop) => (stop.id === id ? { ...stop, location: null } : stop))
+      );
+      markStale();
       return;
     }
     setDestinations((prev) => prev.filter((stop) => stop.id !== id));
@@ -174,7 +205,7 @@ export function PlannerPage() {
     if (!valid) {
       setStatus(result ? 'success' : 'idle');
       setError(null);
-      return;
+      return null;
     }
 
     setStatus('loading');
@@ -196,10 +227,11 @@ export function PlannerPage() {
       setResult(data);
       setResultStale(false);
       setStatus('success');
+      return data;
     } catch (err) {
       if (err?.status === 401) {
         navigate('/login', { replace: true, state: { from: '/planner' } });
-        return;
+        return null;
       }
       setStatus('error');
       setError({
@@ -207,6 +239,7 @@ export function PlannerPage() {
         code: err?.code || 'ERROR',
         details: Array.isArray(err?.details) ? err.details : [],
       });
+      return null;
     }
   }
 
@@ -458,6 +491,174 @@ export function PlannerPage() {
     setVoiceMessage(`Selected ${option.label}. Add a start and one stop to optimize.`);
   }
 
+  // ---- Demo tour -------------------------------------------------------
+  // Every step uses the same real services as manual use: autocomplete for the
+  // places and the routing API for the optimized order. Nothing is faked.
+  async function demoType(field, stopId, text) {
+    for (let i = 1; i <= text.length; i += 1) {
+      if (demoAbortRef.current) {
+        return;
+      }
+      setDemoTyping({ field, stopId, text: text.slice(0, i) });
+      await wait(DEMO_TYPE_SPEED_MS);
+    }
+  }
+
+  async function demoFindPlace(query) {
+    try {
+      const options = await autocompleteLocations(query, { limit: 3 });
+      return options?.[0] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function finishDemo(caption, summary = '', failed = false) {
+    setDemoTyping(null);
+    setDemo((prev) => ({
+      ...prev,
+      status: failed ? 'error' : 'done',
+      caption,
+      summary,
+    }));
+  }
+
+  function stopDemo() {
+    demoAbortRef.current = true;
+    setDemoTyping(null);
+    setDemo({ status: 'idle', step: 0, total: DEMO_TOTAL_STEPS, caption: '', summary: '' });
+  }
+
+  async function runDemo() {
+    if (!config || demo.status === 'running') {
+      return;
+    }
+    demoAbortRef.current = false;
+    voice.stop();
+    setVoiceMessage('');
+    setUnresolved([]);
+    setAmbiguous([]);
+    setErrors([]);
+    setError(null);
+    setResult(null);
+    setResultStale(false);
+    setStatus('idle');
+    setOrigin(null);
+    setDemoTyping(null);
+    const demoPriority = resolvePriorityForVehicle(
+      'CAR',
+      'MIN_DISTANCE',
+      config.priorities ?? []
+    );
+    setVehicleType('CAR');
+    setPriority(demoPriority);
+    setRoundTrip(false);
+
+    let stops = [{ id: nextStopIdRef.current++, location: null }];
+    setDestinations(stops);
+    setDemo({
+      status: 'running',
+      step: 0,
+      total: DEMO_TOTAL_STEPS,
+      caption: 'Clearing the planner for a fresh run…',
+      summary: '',
+    });
+
+    await wait(620);
+    if (demoAbortRef.current) {
+      return;
+    }
+
+    // Step 1: starting location
+    setDemo((prev) => ({
+      ...prev,
+      step: 1,
+      caption: `Typing the starting location: ${DEMO_START}`,
+    }));
+    await demoType('origin', null, DEMO_START);
+    if (demoAbortRef.current) {
+      return;
+    }
+    const originPlace = await demoFindPlace(DEMO_START);
+    setDemoTyping(null);
+    if (!originPlace) {
+      finishDemo('The place search did not answer. Play the demo again.', '', true);
+      return;
+    }
+    setOrigin(originPlace);
+    await wait(620);
+
+    // Steps 2..n: delivery stops, each typed and picked from real results
+    for (let index = 0; index < DEMO_STOPS.length; index += 1) {
+      if (demoAbortRef.current) {
+        return;
+      }
+      const name = DEMO_STOPS[index];
+      if (index > 0) {
+        stops = [...stops, { id: nextStopIdRef.current++, location: null }];
+        setDestinations(stops);
+        await wait(380);
+      }
+      if (demoAbortRef.current) {
+        return;
+      }
+      setDemo((prev) => ({
+        ...prev,
+        step: index + 2,
+        caption: `Adding stop ${index + 1}: ${name}`,
+      }));
+      await demoType('stop', stops[index].id, name);
+      if (demoAbortRef.current) {
+        return;
+      }
+      const place = await demoFindPlace(name);
+      setDemoTyping(null);
+      if (!place) {
+        finishDemo(`No place was found for ${name}. Play the demo again.`, '', true);
+        return;
+      }
+      stops = stops.map((stop, stopIndex) =>
+        stopIndex === index ? { ...stop, location: place } : stop
+      );
+      setDestinations(stops);
+      await wait(560);
+    }
+
+    if (demoAbortRef.current) {
+      return;
+    }
+
+    // Last step: real optimization
+    setDemo((prev) => ({
+      ...prev,
+      step: DEMO_TOTAL_STEPS,
+      caption: 'Optimizing the stop order on real road distances…',
+    }));
+    await wait(520);
+    const data = await handleOptimize({
+      origin: originPlace,
+      destinations: stops,
+      vehicleType: 'CAR',
+      priority: demoPriority,
+      roundTrip: false,
+    });
+    if (demoAbortRef.current) {
+      return;
+    }
+    if (!data) {
+      finishDemo('The route service did not return a route. Play the demo again.', '', true);
+      return;
+    }
+    const summary = data.summary ?? {};
+    const order = data.optimizationInfo?.exactOptimal ? 'optimal' : 'heuristic';
+    finishDemo(
+      `${stops.length} stops planned on real roads. This is live provider data, not a recording.`,
+      `${formatDistance(summary.totalDistanceMeters)} · ${formatDuration(
+        summary.totalDurationSeconds
+      )} · ${order} order`
+    );
+  }
+
   const guidance = error ? ERROR_GUIDANCE[error.code] : null;
 
   return (
@@ -470,6 +671,15 @@ export function PlannerPage() {
           </span>
           <h1>Plan the best order for your stops</h1>
           <p>Add your start and delivery stops, choose a vehicle, then optimize the route.</p>
+          <button
+            type="button"
+            className="rw-demo-button"
+            onClick={runDemo}
+            disabled={!config || demo.status === 'running' || status === 'loading'}
+          >
+            <PlayCircle size={16} aria-hidden="true" />
+            {demo.status === 'running' ? 'Demo running…' : 'Watch demo'}
+          </button>
         </header>
 
         {configStatus === 'loading' && (
@@ -536,6 +746,7 @@ export function PlannerPage() {
                 onUseCurrentLocation={handleUseCurrentLocation}
                 locating={geo.locating}
                 gpsSupported={geo.supported}
+                typing={demoTyping}
               />
             </aside>
 
@@ -583,6 +794,51 @@ export function PlannerPage() {
                 draftDestinations={destinations}
                 showDraft={!result || resultStale}
               />
+              {demo.status !== 'idle' && (
+                <div
+                  className={`rw-demo-card ${demo.status === 'done' ? 'is-done' : ''} ${
+                    demo.status === 'error' ? 'is-error' : ''
+                  }`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <div className="rw-demo-card__head">
+                    <span className="rw-demo-card__badge">
+                      {demo.status === 'done' ? (
+                        <Check size={13} aria-hidden="true" />
+                      ) : (
+                        <PlayCircle size={13} aria-hidden="true" />
+                      )}
+                      {demo.status === 'done'
+                        ? 'Demo complete'
+                        : demo.status === 'error'
+                          ? 'Demo stopped'
+                          : `Demo step ${demo.step} of ${demo.total}`}
+                    </span>
+                    <button
+                      type="button"
+                      className="rw-demo-card__close"
+                      onClick={stopDemo}
+                      aria-label={demo.status === 'running' ? 'Stop the demo' : 'Close the demo'}
+                    >
+                      {demo.status === 'running' ? 'Stop' : 'Close'}
+                    </button>
+                  </div>
+                  <p className="rw-demo-card__caption">{demo.caption}</p>
+                  {demo.summary && <p className="rw-demo-card__summary">{demo.summary}</p>}
+                  <div className="rw-demo-card__bar" aria-hidden="true">
+                    <span
+                      style={{ width: `${Math.round((demo.step / demo.total) * 100)}%` }}
+                    />
+                  </div>
+                  {demo.status !== 'running' && (
+                    <button type="button" className="rw-demo-card__replay" onClick={runDemo}>
+                      <PlayCircle size={14} aria-hidden="true" />
+                      Play again
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
