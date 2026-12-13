@@ -121,8 +121,18 @@ export function RouteMap({
   gpsFocusToken,
   onLocateMe,
   locating,
+  draftOrigin = null,
+  draftDestinations = [],
+  showDraft = false,
 }) {
+  // The map shows the current form stops until a fresh route is ready, so
+  // adding, removing or reordering a stop changes the markers at once.
+  const displayOrigin = showDraft ? draftOrigin : result?.origin;
+
   const positions = useMemo(() => {
+    if (showDraft) {
+      return [];
+    }
     const polyline = Array.isArray(result?.fullPolyline) ? result.fullPolyline : [];
     return polyline.filter(
       (point) =>
@@ -131,22 +141,33 @@ export function RouteMap({
         Number.isFinite(point[0]) &&
         Number.isFinite(point[1])
     );
-  }, [result]);
+  }, [result, showDraft]);
 
-  const orderedStops = result?.orderedStops ?? [];
+  const displayStops = useMemo(() => {
+    if (showDraft) {
+      return (draftDestinations ?? [])
+        .filter((stop) => stop?.location && Number.isFinite(stop.location.latitude))
+        .map((stop, index) => ({
+          key: `draft-${stop.id}`,
+          visitOrder: index + 1,
+          location: stop.location,
+        }));
+    }
+    return result?.orderedStops ?? [];
+  }, [showDraft, draftDestinations, result]);
 
   const markerPositions = useMemo(() => {
     const points = [];
-    if (result?.origin && Number.isFinite(result.origin.latitude)) {
-      points.push([result.origin.latitude, result.origin.longitude]);
+    if (displayOrigin && Number.isFinite(displayOrigin.latitude)) {
+      points.push([displayOrigin.latitude, displayOrigin.longitude]);
     }
-    orderedStops.forEach((stop) => {
+    displayStops.forEach((stop) => {
       if (stop.location && Number.isFinite(stop.location.latitude)) {
         points.push([stop.location.latitude, stop.location.longitude]);
       }
     });
     return points;
-  }, [result, orderedStops]);
+  }, [displayOrigin, displayStops]);
 
   const fitPositions = useMemo(
     () => (positions.length > 0 ? positions : markerPositions),
@@ -182,7 +203,7 @@ export function RouteMap({
         <FocusGps gpsFocusToken={gpsFocusToken} gpsPosition={gpsPosition} />
         <MapToolbar fitPositions={fitPositions} onLocateMe={onLocateMe} locating={locating} />
 
-        {positions.length > 1 && (
+        {positions.length > 1 && !showDraft && (
           <>
             <Polyline positions={positions} pathOptions={{ color: '#0B1426', weight: 9, opacity: 0.5 }} />
             <Polyline
@@ -199,26 +220,28 @@ export function RouteMap({
           </>
         )}
 
-        {result?.origin && Number.isFinite(result.origin.latitude) && (
+        {displayOrigin && Number.isFinite(displayOrigin.latitude) && (
           <Marker
-            position={[result.origin.latitude, result.origin.longitude]}
+            position={[displayOrigin.latitude, displayOrigin.longitude]}
             icon={markerIcon('origin', 'S')}
             zIndexOffset={600}
             riseOnHover
           >
             <Popup>
-              <strong>Start: {result.origin.label}</strong>
-              {result.origin.formattedAddress && (
-                <span className="rw-map__popup-detail">{result.origin.formattedAddress}</span>
+              <strong>Start: {displayOrigin.label}</strong>
+              {displayOrigin.formattedAddress && (
+                <span className="rw-map__popup-detail">{displayOrigin.formattedAddress}</span>
               )}
             </Popup>
           </Marker>
         )}
 
-        {orderedStops.map((stop) =>
+        {displayStops.map((stop) =>
           stop.location && Number.isFinite(stop.location.latitude) ? (
             <Marker
-              key={`${stop.visitOrder}-${stop.location.placeId || stop.location.label}`}
+              key={
+                stop.key || `${stop.visitOrder}-${stop.location.placeId || stop.location.label}`
+              }
               position={[stop.location.latitude, stop.location.longitude]}
               icon={markerIcon('stop', String(stop.visitOrder))}
               zIndexOffset={400}
@@ -265,6 +288,14 @@ export function RouteMap({
           </>
         )}
       </MapContainer>
+
+      <span className={`rw-map__state ${showDraft ? 'is-draft' : 'is-optimized'}`} role="status">
+        {showDraft
+          ? markerPositions.length > 0
+            ? 'Draft stops — optimize to draw the road route'
+            : 'Add a start and a stop to preview them here'
+          : 'Optimized road route'}
+      </span>
 
       <div className="rw-map__legend" aria-hidden="true">
         <span className="rw-map__legend-item">

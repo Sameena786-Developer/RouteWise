@@ -146,6 +146,39 @@
   opacity: 1;
 }
 
+/* Draft or optimized state badge */
+.rw-map__state {
+  position: absolute;
+  z-index: 500;
+  top: 0.7rem;
+  left: 0.7rem;
+  max-width: calc(100% - 4.5rem);
+  overflow: hidden;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 251, 243, 0.95);
+  border: 1px solid rgba(20, 41, 38, 0.16);
+  box-shadow: 0 4px 12px -6px rgba(10, 20, 18, 0.5);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  line-height: 1.3;
+  color: #23332f;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rw-map__state.is-draft {
+  background: rgba(255, 245, 232, 0.97);
+  border-color: rgba(232, 130, 46, 0.5);
+  color: #8a4a10;
+}
+
+.rw-map__state.is-optimized {
+  border-color: rgba(28, 128, 116, 0.45);
+  color: #17564e;
+}
+
 /* Legend */
 .rw-map__legend {
   position: absolute;

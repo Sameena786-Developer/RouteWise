@@ -41,7 +41,7 @@ const ERROR_GUIDANCE = {
 export function PlannerPage() {
   const navigate = useNavigate();
   const { config, status: configStatus, error: configError, retry: retryConfig } = useRouteConfig();
-  const voice = useVoiceCommand();
+  const voice = useVoiceCommand({ onFinal: handleVoiceApply });
   const geo = useGeolocation();
 
   const [origin, setOrigin] = useState(null);
@@ -338,7 +338,11 @@ export function PlannerPage() {
           nextOrigin = outcome.location;
           applied.push(`start ${outcome.location.label}`);
         } else if (outcome.status === 'ambiguous') {
-          ambiguousMatches.push({ text: parsed.originText, options: outcome.options });
+          ambiguousMatches.push({
+            text: parsed.originText,
+            field: 'origin',
+            options: outcome.options,
+          });
         } else {
           missing.push(parsed.originText);
         }
@@ -354,7 +358,11 @@ export function PlannerPage() {
         if (outcome.status === 'ok') {
           foundStops.push(outcome.location);
         } else if (outcome.status === 'ambiguous') {
-          ambiguousMatches.push({ text: stopText, options: outcome.options });
+          ambiguousMatches.push({
+            text: stopText,
+            field: 'destination',
+            options: outcome.options,
+          });
         } else {
           missing.push(stopText);
         }
@@ -426,6 +434,30 @@ export function PlannerPage() {
     markStale();
   }
 
+  // A spoken place name can match more than one result. The choice buttons
+  // finish the command, so the user never has to type the name again.
+  async function handleChooseVoiceOption(match, option) {
+    setAmbiguous((prev) => prev.filter((item) => !(item.text === match.text && item.field === match.field)));
+    let nextOrigin = origin;
+    let nextDestinations = destinations;
+
+    if (match.field === 'origin') {
+      nextOrigin = option;
+      setOrigin(option);
+    } else {
+      const stops = destinations.filter((stop) => stop.location);
+      nextDestinations = [...stops, { id: nextStopIdRef.current++, location: option }];
+      setDestinations(nextDestinations);
+    }
+
+    if (nextOrigin && nextDestinations.some((stop) => stop.location)) {
+      setVoiceMessage(`Selected ${option.label}. Optimizing now.`);
+      await handleOptimize({ origin: nextOrigin, destinations: nextDestinations });
+      return;
+    }
+    setVoiceMessage(`Selected ${option.label}. Add a start and one stop to optimize.`);
+  }
+
   const guidance = error ? ERROR_GUIDANCE[error.code] : null;
 
   return (
@@ -477,6 +509,7 @@ export function PlannerPage() {
                 applyMessage={voiceMessage}
                 unresolved={unresolved}
                 ambiguous={ambiguous}
+                onChooseOption={handleChooseVoiceOption}
               />
 
               <PlannerForm
@@ -546,6 +579,9 @@ export function PlannerPage() {
                 gpsFocusToken={gpsFocusToken}
                 onLocateMe={handleShowMyLocation}
                 locating={geo.locating}
+                draftOrigin={origin}
+                draftDestinations={destinations}
+                showDraft={!result || resultStale}
               />
             </div>
           </div>

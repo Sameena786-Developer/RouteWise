@@ -9,11 +9,12 @@ function getSpeechRecognition() {
 
 /**
  * Browser speech-to-text for planner commands.
- * Listening continues with continuous recognition and restarts after silence,
- * until the user stops it or clicks Apply. The transcript is only text input;
- * the backend still calculates the route.
+ * Listening continues with continuous recognition and restarts after silence.
+ * When the speaker pauses, the final transcript is sent to `onFinal`, so the
+ * command runs without typing or clicking Apply. The transcript is only text
+ * input; the backend still calculates the route.
  */
-export function useVoiceCommand({ language = 'en-IN' } = {}) {
+export function useVoiceCommand({ language = 'en-IN', onFinal, silenceMs = 1800 } = {}) {
   const Recognition = getSpeechRecognition();
   const supported = Boolean(Recognition);
 
@@ -24,12 +25,22 @@ export function useVoiceCommand({ language = 'en-IN' } = {}) {
   const finalTextRef = useRef('');
   const wantListeningRef = useRef(false);
   const restartTimerRef = useRef(null);
+  const silenceTimerRef = useRef(null);
+  const onFinalRef = useRef(onFinal);
+
+  useEffect(() => {
+    onFinalRef.current = onFinal;
+  }, [onFinal]);
 
   const stop = useCallback(() => {
     wantListeningRef.current = false;
     if (restartTimerRef.current) {
       clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
+    }
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
@@ -54,6 +65,10 @@ export function useVoiceCommand({ language = 'en-IN' } = {}) {
     setError(null);
     setTranscript('');
     finalTextRef.current = '';
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
 
     // One speech session. A new session starts automatically after silence,
     // so long commands with pauses are kept together.
@@ -83,12 +98,33 @@ export function useVoiceCommand({ language = 'en-IN' } = {}) {
           finalTextRef.current = `${finalTextRef.current} ${finalText}`.trim();
         }
         setTranscript(`${finalTextRef.current} ${interim}`.trim());
+
+        // Apply the command when the speaker pauses, so no extra click is needed.
+        if (silenceTimerRef.current) {
+          clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = null;
+        }
+        if (finalTextRef.current) {
+          silenceTimerRef.current = setTimeout(() => {
+            silenceTimerRef.current = null;
+            const spoken = finalTextRef.current.trim();
+            if (!wantListeningRef.current || !spoken) {
+              return;
+            }
+            stop();
+            onFinalRef.current?.(spoken);
+          }, silenceMs);
+        }
       };
 
       recognition.onerror = (event) => {
         // 'no-speech' and 'aborted' are normal. The session restarts below.
         if (event.error === 'no-speech' || event.error === 'aborted') {
           return;
+        }
+        if (silenceTimerRef.current) {
+          clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = null;
         }
         const messages = {
           'not-allowed': 'Microphone access was blocked. Allow the microphone in your browser, then try again.',
@@ -123,13 +159,16 @@ export function useVoiceCommand({ language = 'en-IN' } = {}) {
     };
 
     launch();
-  }, [Recognition, language]);
+  }, [Recognition, language, silenceMs, stop]);
 
   useEffect(
     () => () => {
       wantListeningRef.current = false;
       if (restartTimerRef.current) {
         clearTimeout(restartTimerRef.current);
+      }
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
       }
       try {
         recognitionRef.current?.abort?.();

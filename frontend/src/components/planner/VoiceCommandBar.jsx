@@ -17,13 +17,13 @@ export function VoiceCommandBar({
   applyMessage,
   unresolved,
   ambiguous,
+  onChooseOption,
 }) {
   const [text, setText] = useState('');
 
   useEffect(() => {
-    if (transcript && transcript.trim()) {
-      setText(transcript.trim());
-    }
+    // Keep the box equal to the latest speech, including a new empty session.
+    setText((transcript || '').trim());
   }, [transcript]);
 
   // Use the spoken transcript when the user did not type in the box.
@@ -47,7 +47,7 @@ export function VoiceCommandBar({
           <Sparkles size={14} aria-hidden="true" />
           Command bar
         </span>
-        <span className="rw-voice__hint">Say or type your route</span>
+        <span className="rw-voice__hint">Speak, pause, and the route is applied</span>
       </div>
 
       <div className="rw-voice__row">
@@ -91,7 +91,7 @@ export function VoiceCommandBar({
       {listening && (
         <p className="rw-voice__status rw-voice__status--listening" role="status">
           <span className="rw-voice__pulse" aria-hidden="true" />
-          Listening. Speak your command, then click Stop or Apply.
+          Listening. Speak your command. It applies when you pause.
         </p>
       )}
       {!supported && (
@@ -100,7 +100,15 @@ export function VoiceCommandBar({
         </p>
       )}
       {error && <p className="rw-voice__status rw-voice__status--error">{error}</p>}
-      {applyMessage && <p className="rw-voice__status rw-voice__status--ok">{applyMessage}</p>}
+      {applyMessage && (
+        <p
+          className={`rw-voice__status ${
+            ambiguous?.length > 0 ? 'rw-voice__status--notice' : 'rw-voice__status--ok'
+          }`}
+        >
+          {applyMessage}
+        </p>
+      )}
       {unresolved?.length > 0 && (
         <p className="rw-voice__status rw-voice__status--error">
           Not found, please select manually: {unresolved.join(', ')}
@@ -110,13 +118,18 @@ export function VoiceCommandBar({
         <div className="rw-voice__choices">
           <p className="rw-voice__status">More than one place matched. Pick the correct one:</p>
           {ambiguous.map((match) => (
-            <div key={match.text} className="rw-voice__status">
+            <div key={`${match.field}-${match.text}`} className="rw-voice__choice-group">
               <strong>{match.text}</strong>
               {match.options.map((option) => (
-                <span key={`${option.placeId || option.label}-${option.latitude}`}>
-                  {option.label}
-                  {option.formattedAddress ? ` — ${option.formattedAddress}` : ''}
-                </span>
+                <button
+                  type="button"
+                  key={`${option.placeId || option.label}-${option.latitude}`}
+                  className="rw-voice__choice"
+                  onClick={() => onChooseOption?.(match, option)}
+                >
+                  <span>{option.label}</span>
+                  {option.formattedAddress && <small>{option.formattedAddress}</small>}
+                </button>
               ))}
             </div>
           ))}

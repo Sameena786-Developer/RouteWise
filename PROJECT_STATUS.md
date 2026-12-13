@@ -14,12 +14,36 @@
 - [x] Asymmetric 2-opt defect fixed: local search now combines segment reversal with Or-opt relocation (1-3 stops) and uses exact sequence cost on directed matrices
 - [x] Phase 4: frontend planner at `/planner` with autocomplete, vehicle/priority selection, interactive Leaflet map, results panel, command bar, stale-result handling and unit tests
 - [x] Session 4: OpenStreetMap Nominatim + Overpass providers, Karnataka/Davanagere ranking, full-page scrolling fix, voice `optimize` and `remove last` actions
+- [x] Session 5: voice commands apply automatically after speech ends, ambiguity choices are clickable, map markers follow the current form stops, planner visual consistency pass
 
 ## Session 3 fix (asymmetric 2-opt)
 - Failing test: `OptimizationEngineTest.twoOptImprovesAsymmetricPathWithoutSymmetryBug`.
 - Cause: the heuristic only tried segment reversals. Reversing any range of the nearest-neighbour order `[0,2,3,4,1]` could not improve cost 50, because the needed move relocates stop `1` from last place to second place. That is a segment relocation, not a reversal.
 - Fix: `NearestNeighbourTwoOptOptimizer` now applies Or-opt relocation of 1-3 consecutive stops as well as 2-opt reversals. Both moves are scored by exact sequence cost, so no symmetric delta formula is assumed on directed road matrices. The test was not changed.
 - Tests: `cd backend; mvn test` -> 29 tests, 29 passed, 0 failed, 0 errors, 0 skipped.
+
+## Session 5 handoff (voice auto-apply and live map)
+### Completed
+- `useVoiceCommand` now accepts `onFinal` and `silenceMs`. When the speaker pauses for about 1.8 s after a final transcript, listening stops and the command runs. No typing or Apply click is needed.
+- Spoken text still fills the command box, and the Apply button stays available as a manual fallback.
+- When a spoken name matches more than one place, the command bar shows clickable choice buttons. Picking one sets the field and optimizes the route. The user does not retype the name.
+- Ambiguity notices use an accent style, not the success style.
+- `RouteMap` accepts `draftOrigin`, `draftDestinations` and `showDraft`. Until a fresh result exists, the map draws the current form stops with S and 1..n markers, and it refits when stops are added, removed or reordered. It hides the earlier road line while the result is out of date.
+- Map state badge shows `Draft stops — optimize to draw the road route` or `Optimized road route`.
+- Planner styling: consistent radius scale (18 px outer cards, 12 px inner groups), 42 px fields, 36 px voice controls, token font sizes, dark focus states, hover states on stop cards and voice choices.
+
+### Files changed
+- `frontend/src/hooks/useVoiceCommand.js`, `frontend/src/components/planner/VoiceCommandBar.jsx`
+- `frontend/src/pages/planner/PlannerPage.jsx`, `PlannerPage.css`
+- `frontend/src/components/maps/RouteMap.jsx`, `RouteMap.css`
+- `frontend/src/components/planner/PlannerForm.css`
+
+### Verification
+- `cd frontend && npm test -- --run` -> 4 files, 29 tests, 29 passed.
+- `npm run build` -> passed (1683 modules).
+- Live browser at 1440x900 with backend on 8080 and frontend on 5173: typed origin Davanagere and stop Ranebennur bus stand; map showed S and 1 draft markers and refitted. Optimize returned 43.2 km / 35 min, road line and results. Changing the vehicle marked the result stale and the map returned to draft markers.
+- Voice auto-apply wiring checked with a stub `SpeechRecognition`: final transcript filled the box, applied without a click, and showed clickable ambiguous choices. Choosing a result set the field and optimized the route. Real microphone audio was not available in the test Chromium; it reported `network` for speech service.
+- Temporary check account `voice.visual.check@example.com` exists in `routewise_db`.
 
 ## Phase 4 handoff (frontend planner and interactive map)
 ### Completed
