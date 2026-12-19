@@ -147,6 +147,19 @@ public class RoutePlanningService {
 
         List<String> limitations = buildLimitations(request.vehicleType(), optResult.exactOptimal());
 
+        RouteOptimizeResponse.ExplanationDto explanation = Boolean.TRUE.equals(request.includeExplanation())
+                ? buildExplanation(
+                        request,
+                        optResult,
+                        orderedStops,
+                        round2(totalDistance),
+                        round2(totalDuration),
+                        round2(distanceSaved),
+                        round2(durationSaved),
+                        limitations
+                )
+                : null;
+
         return new RouteOptimizeResponse(
                 request.origin(),
                 originalDestinations,
@@ -199,8 +212,97 @@ public class RoutePlanningService {
                                 limitations
                         )
                 ),
-                null
+                explanation
         );
+    }
+
+    /**
+     * Builds a deterministic explanation from the same backend values returned in the response.
+     * No LLM is used, so every statement is grounded in saved route metrics and algorithm metadata.
+     */
+    private static RouteOptimizeResponse.ExplanationDto buildExplanation(
+            RouteOptimizeRequest request,
+            RouteOptimizationEngine.OptimizationResult optResult,
+            List<RouteOptimizeResponse.OptimizedStop> orderedStops,
+            double totalDistance,
+            double totalDuration,
+            double distanceSaved,
+            double durationSaved,
+            List<String> limitations
+    ) {
+        boolean roundTrip = Boolean.TRUE.equals(request.roundTrip());
+        List<String> labels = new ArrayList<>();
+        labels.add(request.origin().label());
+        for (RouteOptimizeResponse.OptimizedStop stop : orderedStops) {
+            labels.add(stop.location().label());
+        }
+        if (roundTrip) {
+            labels.add(request.origin().label());
+        }
+        String orderText = String.join(" -> ", labels);
+        String priorityLabel = request.priority().getDisplayName();
+        String algorithmLabel = optResult.exactOptimal()
+                ? "Held-Karp exact optimization"
+                : "Nearest-Neighbour + 2-opt heuristic";
+
+        String summaryText = "This " + request.vehicleType().getDisplayName() + " route starts at "
+                + request.origin().label() + ", visits " + orderedStops.size()
+                + (orderedStops.size() == 1 ? " stop" : " stops")
+                + (roundTrip ? ", and returns to " + request.origin().label() : "")
+                + ". Total saved road distance: " + formatDistance(totalDistance)
+                + ". Total saved duration: " + formatDuration(totalDuration) + ".";
+
+        String whyFirstStop;
+        if (orderedStops.isEmpty()) {
+            whyFirstStop = "No stop was ordered.";
+        } else {
+            RouteOptimizeResponse.OptimizedStop first = orderedStops.get(0);
+            whyFirstStop = "The first stop is " + first.location().label()
+                    + " with a saved first leg of " + formatDistance(first.legFromPrevious().distanceMeters())
+                    + " and " + formatDuration(first.legFromPrevious().durationSeconds())
+                    + ". The " + priorityLabel + " objective gave it the lowest total cost from the start among the compared orders.";
+        }
+
+        String whySequence = "The " + algorithmLabel + " chose the order " + orderText
+                + " using provider road-network distance and duration costs.";
+
+        String priorityAlignment = "Priority " + priorityLabel + " on " + request.vehicleType().getDisplayName()
+                + " scores every stop-to-stop move with that objective"
+                + (optResult.balancedObjectiveNote() != null && !optResult.balancedObjectiveNote().isBlank()
+                        ? ": " + optResult.balancedObjectiveNote()
+                        : ".");
+
+        String benefitVsBaseline;
+        if (distanceSaved > 0.0 || durationSaved > 0.0) {
+            benefitVsBaseline = "Compared with the entered order, this saves "
+                    + formatDistance(distanceSaved) + " and " + formatDuration(durationSaved) + ".";
+        } else {
+            benefitVsBaseline = "The optimized order matches the entered order, so the route metrics show no saving.";
+        }
+
+        return new RouteOptimizeResponse.ExplanationDto(
+                "DETERMINISTIC_TEMPLATE",
+                summaryText,
+                whyFirstStop,
+                whySequence,
+                priorityAlignment,
+                benefitVsBaseline,
+                String.join(" ", limitations)
+        );
+    }
+
+    private static String formatDistance(double meters) {
+        return String.format(java.util.Locale.ROOT, "%.1f km", meters / 1000.0);
+    }
+
+    private static String formatDuration(double seconds) {
+        long totalMinutes = Math.round(seconds / 60.0);
+        long hours = totalMinutes / 60;
+        long minutes = totalMinutes % 60;
+        if (hours > 0) {
+            return hours + " h " + minutes + " min";
+        }
+        return minutes + " min";
     }
 
     /**

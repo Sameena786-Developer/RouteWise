@@ -1,0 +1,122 @@
+.rw-trips-page__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.rw-trips-page__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rw-trips-page__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-accent-text);
+}
+
+.rw-trips-page__header h1 {
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
+}
+
+.rw-trips-page__header p {
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+}
+
+.rw-trips-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rw-trip-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-image: var(--gradient-card);
+  overflow: hidden;
+}
+
+.rw-trip-card__link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.rw-trip-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rw-trip-card__head strong {
+  font-size: 1rem;
+}
+
+.rw-trip-card__status {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.rw-trip-card__status.is-active {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  border-color: rgba(185, 214, 168, 0.35);
+}
+
+.rw-trip-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  align-items: center;
+}
+
+.rw-trip-card__progress {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 242, 223, 0.08);
+  overflow: hidden;
+}
+
+.rw-trip-card__progress span {
+  display: block;
+  height: 100%;
+  background-image: var(--gradient-accent);
+}
+
+.rw-trip-card__progress-label {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+
+.rw-trips-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+  padding: 1.5rem;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}

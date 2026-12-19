@@ -73,6 +73,14 @@ Frontend default URL: `http://localhost:5173`.
 
 Map tiles come from OpenStreetMap and require visible attribution. Public OSM tiles are suitable for light development use only; use a compliant tile provider for production traffic.
 
+## Using the assistant
+1. Sign in, then open `/assistant` (navbar: **Assistant**).
+2. Ask a question or pick a suggested question, for example `What is my delivery progress?` or `What is my next stop?`.
+3. The backend answers from your saved trips only. The reply shows delivery counts and the active trip status when they apply.
+4. The assistant never changes a stop. Mark stops as delivered from the active trip data, not from chat.
+
+`GEMINI_API_KEY` is optional. When it is empty, answers use the deterministic rule-based path. When it is set, Gemini can choose the intent name and reword the backend answer; the reword is rejected if it changes any number.
+
 ## Start here (for contributors / agents)
 1. Read `AGENTS.md`.
 2. Read `docs/architecture/SYSTEM_ARCHITECTURE.md`.

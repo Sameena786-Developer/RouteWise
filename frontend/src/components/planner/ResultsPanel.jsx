@@ -3,6 +3,7 @@ import {
   Clock,
   Fuel,
   IndianRupee,
+  Info,
   Route,
   TrendingDown,
   Waypoints,
@@ -96,13 +97,6 @@ export function ResultsPanel({ result, config }) {
         </p>
       )}
 
-      {!walking && summary.fuelAssumptions?.applicable && (
-        <p className="rw-results__inline-note">
-          Fuel and cost use {summary.fuelAssumptions.efficiencyKmPerLiter} km/L at{' '}
-          {formatCurrency(summary.fuelAssumptions.fuelPriceInrPerLiter, { detailed: true })} per
-          litre. These are the assumptions for the estimate, not live fuel pump prices.
-        </p>
-      )}
 
       <section className="rw-results__section">
         <h3 className="rw-results__heading">
@@ -194,6 +188,28 @@ export function ResultsPanel({ result, config }) {
           )}
         </ol>
       </section>
+
+      {result.explanation && (
+        <section className="rw-results__section">
+          <h3 className="rw-results__heading">
+            <Info size={16} aria-hidden="true" />
+            Route explanation
+          </h3>
+          <div className="rw-explanation">
+            {result.explanation.summaryText && <p>{result.explanation.summaryText}</p>}
+            {result.explanation.whyFirstStop && <p>{result.explanation.whyFirstStop}</p>}
+            {result.explanation.whySequence && <p>{result.explanation.whySequence}</p>}
+            {result.explanation.priorityAlignment && <p>{result.explanation.priorityAlignment}</p>}
+            {result.explanation.benefitVsBaseline && <p>{result.explanation.benefitVsBaseline}</p>}
+            {result.explanation.limitations && (
+              <p className="rw-explanation__note">{result.explanation.limitations}</p>
+            )}
+            <span className="rw-explanation__source">
+              Built by the backend from the saved route facts above
+            </span>
+          </div>
+        </section>
+      )}
 
       {hasSavings && (
         <section className="rw-results__section">

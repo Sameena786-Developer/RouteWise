@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Circle,
   MapContainer,
@@ -11,6 +11,7 @@ import {
 import L from 'leaflet';
 import { Crosshair, LocateFixed, Minus, Plus, RotateCcw } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
+import { hasValidCoordinates } from '../../utils/geoCoordinates';
 import './RouteMap.css';
 
 // Esri World Street Map uses English place labels for most cities, towns and roads.
@@ -49,16 +50,26 @@ function FitRoute({ positions, fitKey }) {
   return null;
 }
 
-/** Move the map to the GPS reading only when the user asks for it. */
-function FocusGps({ gpsFocusToken, gpsPosition }) {
+/**
+ * Move the map to the exact GPS reading the user asked for.
+ * The focus point is stored with the reading, so the map never moves to an older
+ * position while the latest reading is still updating.
+ */
+function FocusGps({ gpsFocus }) {
   const map = useMap();
+  const handledTokenRef = useRef(0);
 
   useEffect(() => {
-    if (!gpsFocusToken || !gpsPosition) {
+    if (!gpsFocus || !gpsFocus.token || !hasValidCoordinates(gpsFocus)) {
       return;
     }
-    map.setView([gpsPosition.latitude, gpsPosition.longitude], 16, { animate: true });
-  }, [gpsFocusToken, gpsPosition, map]);
+    // Tracking can send new positions often. Only a new user request moves the map.
+    if (handledTokenRef.current === gpsFocus.token) {
+      return;
+    }
+    handledTokenRef.current = gpsFocus.token;
+    map.setView([gpsFocus.latitude, gpsFocus.longitude], 16, { animate: true });
+  }, [gpsFocus, map]);
 
   return null;
 }
@@ -118,7 +129,8 @@ export function RouteMap({
   result,
   walking,
   gpsPosition,
-  gpsFocusToken,
+  gpsAddress = '',
+  gpsFocus,
   onLocateMe,
   locating,
   draftOrigin = null,
@@ -146,7 +158,7 @@ export function RouteMap({
   const displayStops = useMemo(() => {
     if (showDraft) {
       return (draftDestinations ?? [])
-        .filter((stop) => stop?.location && Number.isFinite(stop.location.latitude))
+        .filter((stop) => hasValidCoordinates(stop?.location))
         .map((stop, index) => ({
           key: `draft-${stop.id}`,
           visitOrder: index + 1,
@@ -158,11 +170,11 @@ export function RouteMap({
 
   const markerPositions = useMemo(() => {
     const points = [];
-    if (displayOrigin && Number.isFinite(displayOrigin.latitude)) {
+    if (hasValidCoordinates(displayOrigin)) {
       points.push([displayOrigin.latitude, displayOrigin.longitude]);
     }
     displayStops.forEach((stop) => {
-      if (stop.location && Number.isFinite(stop.location.latitude)) {
+      if (hasValidCoordinates(stop.location)) {
         points.push([stop.location.latitude, stop.location.longitude]);
       }
     });
@@ -200,7 +212,7 @@ export function RouteMap({
       >
         <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={19} />
         <FitRoute positions={fitPositions} fitKey={fitKey} />
-        <FocusGps gpsFocusToken={gpsFocusToken} gpsPosition={gpsPosition} />
+        <FocusGps gpsFocus={gpsFocus} />
         <MapToolbar fitPositions={fitPositions} onLocateMe={onLocateMe} locating={locating} />
 
         {positions.length > 1 && !showDraft && (
@@ -221,7 +233,7 @@ export function RouteMap({
           </>
         )}
 
-        {displayOrigin && Number.isFinite(displayOrigin.latitude) && (
+        {hasValidCoordinates(displayOrigin) && (
           <Marker
             position={[displayOrigin.latitude, displayOrigin.longitude]}
             icon={markerIcon('origin', 'S')}
@@ -238,7 +250,7 @@ export function RouteMap({
         )}
 
         {displayStops.map((stop) =>
-          stop.location && Number.isFinite(stop.location.latitude) ? (
+          hasValidCoordinates(stop.location) ? (
             <Marker
               key={
                 stop.key || `${stop.visitOrder}-${stop.location.placeId || stop.location.label}`
@@ -260,7 +272,7 @@ export function RouteMap({
           ) : null
         )}
 
-        {gpsPosition && (
+        {hasValidCoordinates(gpsPosition) && (
           <>
             {Number.isFinite(gpsPosition.accuracy) && (
               <Circle
@@ -278,12 +290,13 @@ export function RouteMap({
               position={[gpsPosition.latitude, gpsPosition.longitude]}
               icon={markerIcon('gps', '')}
               zIndexOffset={700}
+              riseOnHover
             >
               <Popup>
-                <strong>Your current location</strong>
-                <span className="rw-map__popup-detail">
-                  Accuracy about {Math.round(gpsPosition.accuracy ?? 0)} m
-                </span>
+                <strong>Your Current Location</strong>
+                {gpsAddress && (
+                  <span className="rw-map__popup-detail">{gpsAddress}</span>
+                )}
               </Popup>
             </Marker>
           </>

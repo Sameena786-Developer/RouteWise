@@ -48,7 +48,7 @@ export function buildOptimizePayload({
     priority,
     shortestPathAlgorithm: 'AUTO',
     roundTrip: Boolean(roundTrip),
-    includeExplanation: false,
+    includeExplanation: true,
   };
 }
 

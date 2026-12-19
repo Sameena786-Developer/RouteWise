@@ -67,12 +67,26 @@ export function Navbar({ activePanel, onOpenPanel }) {
             About
           </button>
           {isAuthenticated && (
-            <Link
-              to="/planner"
-              className={`rw-navbar__link ${location.pathname === '/planner' ? 'is-active' : ''}`}
-            >
-              Plan route
-            </Link>
+            <>
+              <Link
+                to="/planner"
+                className={`rw-navbar__link ${location.pathname === '/planner' ? 'is-active' : ''}`}
+              >
+                Plan route
+              </Link>
+              <Link
+                to="/assistant"
+                className={`rw-navbar__link ${location.pathname === '/assistant' ? 'is-active' : ''}`}
+              >
+                Assistant
+              </Link>
+              <Link
+                to="/trips"
+                className={`rw-navbar__link ${location.pathname.startsWith('/trips') ? 'is-active' : ''}`}
+              >
+                My trips
+              </Link>
+            </>
           )}
         </nav>
 
@@ -142,9 +156,17 @@ export function Navbar({ activePanel, onOpenPanel }) {
                 About
               </button>
               {isAuthenticated && (
-                <Link to="/planner" className="rw-mobile-menu__link">
-                  Plan route
-                </Link>
+                <>
+                  <Link to="/planner" className="rw-mobile-menu__link">
+                    Plan route
+                  </Link>
+                  <Link to="/assistant" className="rw-mobile-menu__link">
+                    Assistant
+                  </Link>
+                  <Link to="/trips" className="rw-mobile-menu__link">
+                    My trips
+                  </Link>
+                </>
               )}
             </nav>
             <div className="rw-mobile-menu__actions">

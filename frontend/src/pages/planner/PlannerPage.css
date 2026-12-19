@@ -768,3 +768,40 @@
     min-height: 0;
   }
 }
+
+.rw-save-trip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-image: var(--gradient-card);
+}
+
+.rw-save-trip__button {
+  align-self: flex-start;
+}
+
+.rw-save-trip__success {
+  font-size: 0.82rem;
+  color: var(--color-success-text);
+  margin: 0;
+}
+
+.rw-save-trip__success a {
+  font-weight: 700;
+  color: var(--color-accent-text);
+}
+
+.rw-save-trip__error {
+  font-size: 0.82rem;
+  color: var(--color-error-text, #d97757);
+  margin: 0;
+}
+
+.rw-save-trip__hint {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  margin: 0;
+}

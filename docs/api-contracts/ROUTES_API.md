@@ -115,7 +115,7 @@ Returns `ApiResponse<RouteOptimizeResponse>` including:
 - `summary`: total distance, duration, estimated fuel/cost (`null` for `WALKING`), `fuelAssumptions`, and `metricIntegrity`
 - `baselineComparison`: as-entered visiting order metrics and calculated savings
 - `optimizationInfo`: `orderAlgorithm` (`EXACT_HELD_KARP` or `HEURISTIC_NN_2OPT`), `exactOptimal`, `shortestPathDiagnostics` (Dijkstra vs A\* on waypoint graph), and `providerInfo` (`routingProvider`, `fallbackUsed`, `warnings`, `limitations`)
-- `explanation`: populated in Phase 5 (`null` when disabled or prior to LLM integration)
+- `explanation`: deterministic backend explanation when `includeExplanation: true` (`source = "DETERMINISTIC_TEMPLATE"`); `null` when `includeExplanation` is false or omitted. Fields: `summaryText`, `whyFirstStop`, `whySequence`, `priorityAlignment`, `benefitVsBaseline`, `limitations`. It uses only the same route metrics and algorithm data returned in the response, with no LLM.
 
 ### Error Cases (`ApiErrorResponse`)
 - `400 VALIDATION_ERROR`: invalid coordinates, empty/oversized destination list, or fuel objective with `WALKING`.

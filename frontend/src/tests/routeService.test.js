@@ -69,7 +69,7 @@ describe('routeService payload mapping', () => {
     );
     expect(payload.shortestPathAlgorithm).toBe('AUTO');
     expect(payload.roundTrip).toBe(false);
-    expect(payload.includeExplanation).toBe(false);
+    expect(payload.includeExplanation).toBe(true);
     expect(payload.destinations).toHaveLength(1);
     expect(payload.destinations[0].label).toBe('Mysuru');
   });

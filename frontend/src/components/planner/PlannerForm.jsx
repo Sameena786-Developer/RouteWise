@@ -83,7 +83,9 @@ export function PlannerForm({
             {locating ? 'Finding your location…' : 'Use my current location'}
           </button>
           {!gpsSupported && (
-            <span className="rw-field__hint">This browser does not provide device location.</span>
+            <span className="rw-field__hint">
+              Location needs HTTPS or localhost and a browser with location support.
+            </span>
           )}
         </div>
 

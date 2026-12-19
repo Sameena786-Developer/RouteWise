@@ -10,6 +10,9 @@ import { RegisterPage } from './pages/auth/RegisterPage';
 import { ModulePreviewPage } from './pages/auth/ModulePreviewPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { PlannerPage } from './pages/planner/PlannerPage';
+import { AssistantPage } from './pages/assistant/AssistantPage';
+import { TripsPage } from './pages/trips/TripsPage';
+import { TripDetailPage } from './pages/trips/TripDetailPage';
 import { useBackendHealth } from './hooks/useBackendHealth';
 
 function DevDiagnosticsPage() {
@@ -69,6 +72,30 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <PlannerPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/assistant"
+          element={
+            <ProtectedRoute>
+              <AssistantPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trips"
+          element={
+            <ProtectedRoute>
+              <TripsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trips/:tripId"
+          element={
+            <ProtectedRoute>
+              <TripDetailPage />
             </ProtectedRoute>
           }
         />

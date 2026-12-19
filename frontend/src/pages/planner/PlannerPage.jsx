@@ -16,6 +16,7 @@ import { useVoiceCommand } from '../../hooks/useVoiceCommand';
 import { useGeolocation } from '../../hooks/useGeolocation';
 import { autocompleteLocations, reverseGeocode } from '../../services/geocoding/geocodingService';
 import { buildOptimizePayload, optimizeRoute } from '../../services/routes/routeService';
+import { buildSaveTripPayload, saveTrip } from '../../services/trips/tripService';
 import {
   moveItem,
   resolvePriorityForVehicle,
@@ -23,6 +24,7 @@ import {
 } from '../../utils/plannerValidation';
 import { parsePlannerCommand } from '../../utils/parsePlannerCommand';
 import { formatDistance, formatDuration } from '../../utils/formatMetrics';
+import { pinLocationToReading } from '../../utils/geoCoordinates';
 import { PlannerForm } from '../../components/planner/PlannerForm';
 import { VoiceCommandBar } from '../../components/planner/VoiceCommandBar';
 import { ResultsPanel } from '../../components/planner/ResultsPanel';
@@ -67,6 +69,10 @@ export function PlannerPage() {
 
   const [result, setResult] = useState(null);
   const [resultStale, setResultStale] = useState(false);
+  const [savingTrip, setSavingTrip] = useState(false);
+  const [savedTrip, setSavedTrip] = useState(null);
+  const [saveTripError, setSaveTripError] = useState(null);
+  const saveKeyRef = useRef(null);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
   const [errors, setErrors] = useState([]);
@@ -74,12 +80,14 @@ export function PlannerPage() {
   const [unresolved, setUnresolved] = useState([]);
   const [ambiguous, setAmbiguous] = useState([]);
   const [gpsNote, setGpsNote] = useState('');
-  const [gpsFocusToken, setGpsFocusToken] = useState(0);
+  const [gpsAddress, setGpsAddress] = useState('');
+  const [gpsFocus, setGpsFocus] = useState({ token: 0, latitude: null, longitude: null });
   const [demo, setDemo] = useState({ status: 'idle', step: 0, total: DEMO_TOTAL_STEPS, caption: '', summary: '' });
   const [demoTyping, setDemoTyping] = useState(null);
 
   const initialisedRef = useRef(false);
   const nextStopIdRef = useRef(2);
+  const trackFocusPendingRef = useRef(false);
   const demoAbortRef = useRef(false);
 
   useEffect(
@@ -102,6 +110,13 @@ export function PlannerPage() {
     setVehicleType(preferredVehicle);
     setPriority(preferredPriority);
   }, [config]);
+
+  useEffect(() => {
+    if (trackFocusPendingRef.current && geo.tracking && geo.position) {
+      focusOnReading(geo.position);
+      trackFocusPendingRef.current = false;
+    }
+  }, [geo.position, geo.tracking]);
 
   const limits = config?.limits;
 
@@ -227,6 +242,12 @@ export function PlannerPage() {
       setResult(data);
       setResultStale(false);
       setStatus('success');
+      setSavedTrip(null);
+      setSaveTripError(null);
+      saveKeyRef.current =
+        (typeof crypto !== 'undefined' && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : String(Date.now());
       return data;
     } catch (err) {
       if (err?.status === 401) {
@@ -240,6 +261,27 @@ export function PlannerPage() {
         details: Array.isArray(err?.details) ? err.details : [],
       });
       return null;
+    }
+  }
+
+  async function handleSaveTrip() {
+    if (!result || resultStale || savingTrip) {
+      return;
+    }
+    setSavingTrip(true);
+    setSaveTripError(null);
+    try {
+      const payload = buildSaveTripPayload(result);
+      const trip = await saveTrip(payload, saveKeyRef.current);
+      setSavedTrip(trip);
+    } catch (err) {
+      if (err?.status === 401) {
+        navigate('/login', { replace: true, state: { from: '/planner' } });
+        return;
+      }
+      setSaveTripError(err?.message || 'Could not save the trip. Try again.');
+    } finally {
+      setSavingTrip(false);
     }
   }
 
@@ -263,26 +305,42 @@ export function PlannerPage() {
     return { status: 'ok', location: best };
   }
 
+  function focusOnReading(reading) {
+    setGpsFocus((prev) => ({
+      token: prev.token + 1,
+      latitude: reading.latitude,
+      longitude: reading.longitude,
+    }));
+  }
+
   async function handleShowMyLocation() {
-    const reading = await geo.locate();
+    const reading = await geo.locate(focusOnReading);
     if (reading) {
-      setGpsFocusToken((value) => value + 1);
-      setGpsNote(
-        `Current location shown${reading.accuracy ? ` with about ${Math.round(reading.accuracy)} m accuracy` : ''}.`
-      );
+      focusOnReading(reading);
+      setGpsNote('');
+      try {
+        const resolved = await reverseGeocode(reading.latitude, reading.longitude, {
+          timeoutMs: 12000,
+        });
+        setGpsAddress(
+          resolved?.formattedAddress || resolved?.label || 'Current location'
+        );
+      } catch {
+        setGpsAddress('Current location');
+      }
     }
   }
 
   async function handleUseCurrentLocation() {
-    const reading = await geo.locate();
+    const reading = await geo.locate(focusOnReading);
     if (!reading) {
       return;
     }
-    setGpsFocusToken((value) => value + 1);
+    focusOnReading(reading);
     setGpsNote('Finding the address for your location…');
     const coordinateFallback = {
       label: 'Current GPS location',
-      formattedAddress: `${reading.latitude.toFixed(5)}, ${reading.longitude.toFixed(5)}`,
+      formattedAddress: 'Current GPS location',
       latitude: reading.latitude,
       longitude: reading.longitude,
       placeId: null,
@@ -295,19 +353,17 @@ export function PlannerPage() {
       });
       if (!resolved) {
         handleOriginSelect(coordinateFallback);
+        setGpsAddress('Current GPS location');
         setGpsNote('No address was found, so the GPS coordinates are used as your start.');
         return;
       }
-      handleOriginSelect({
-        ...resolved,
-        latitude: Number.isFinite(resolved.latitude) ? resolved.latitude : reading.latitude,
-        longitude: Number.isFinite(resolved.longitude) ? resolved.longitude : reading.longitude,
-      });
-      setGpsNote(
-        `Start set to your current location${reading.accuracy ? ` (about ${Math.round(reading.accuracy)} m accuracy)` : ''}.`
-      );
+      // Keep the start marker on the real GPS point. Reverse geocoding supplies the label only.
+      handleOriginSelect(pinLocationToReading(resolved, reading));
+      setGpsAddress(resolved.formattedAddress || resolved.label || 'Current GPS location');
+      setGpsNote('');
     } catch {
       handleOriginSelect(coordinateFallback);
+      setGpsAddress('Current GPS location');
       setGpsNote('Address lookup failed, so the GPS coordinates are used as your start.');
     }
   }
@@ -319,7 +375,8 @@ export function PlannerPage() {
       return;
     }
     geo.startTracking();
-    setGpsNote('Tracking your location. The map moves only when you press the locate control.');
+    trackFocusPendingRef.current = true;
+    setGpsNote('Tracking your location. The map will center on your first fix.');
   }
 
   async function handleVoiceApply(text) {
@@ -765,29 +822,22 @@ export function PlannerPage() {
                     {geo.tracking ? <Radio size={14} aria-hidden="true" /> : <LocateFixed size={14} aria-hidden="true" />}
                     {geo.tracking ? 'Stop tracking' : 'Track me'}
                   </button>
-                  {geo.position && (
-                    <span className="rw-planner-page__gps-meta">
-                      {Number.isFinite(geo.position.accuracy)
-                        ? `±${Math.round(geo.position.accuracy)} m · `
-                        : ''}
-                      {new Date(geo.position.timestamp).toLocaleTimeString()}
-                    </span>
-                  )}
                 </div>
               </div>
-              {(geo.error || gpsNote) && (
+              {geo.error && (
                 <p
-                  className={`rw-planner-page__map-note ${geo.error ? 'is-error' : ''}`}
+                  className="rw-planner-page__map-note is-error"
                   role="status"
                 >
-                  {geo.error || gpsNote}
+                  {geo.error}
                 </p>
               )}
               <RouteMap
                 result={result}
                 walking={result?.optimizationInfo?.vehicleType === 'WALKING'}
                 gpsPosition={geo.position}
-                gpsFocusToken={gpsFocusToken}
+                gpsAddress={gpsAddress}
+                gpsFocus={gpsFocus}
                 onLocateMe={handleShowMyLocation}
                 locating={geo.locating}
                 draftOrigin={origin}
@@ -891,6 +941,49 @@ export function PlannerPage() {
               )}
 
               <ResultsPanel result={result} config={config} />
+
+              {result && !resultStale && (
+                <div className="rw-save-trip">
+                  <button
+                    type="button"
+                    className="btn btn-primary rw-save-trip__button"
+                    onClick={handleSaveTrip}
+                    disabled={savingTrip || Boolean(savedTrip)}
+                  >
+                    {savingTrip ? (
+                      <>
+                        <Loader2 size={14} className="rw-spin" aria-hidden="true" />
+                        Saving trip…
+                      </>
+                    ) : savedTrip ? (
+                      <>
+                        <Check size={14} aria-hidden="true" />
+                        Trip saved
+                      </>
+                    ) : (
+                      'Save Trip'
+                    )}
+                  </button>
+                  {savedTrip && (
+                    <p className="rw-save-trip__success" role="status">
+                      Saved as trip #{savedTrip.id}.{' '}
+                      <Link to={`/trips/${savedTrip.id}`}>Open saved trip</Link>
+                      {' · '}
+                      <Link to="/trips">My trips</Link>
+                    </p>
+                  )}
+                  {saveTripError && (
+                    <p className="rw-save-trip__error" role="alert">
+                      {saveTripError}
+                    </p>
+                  )}
+                  {!savedTrip && (
+                    <p className="rw-save-trip__hint">
+                      Saves the optimized route above to your account.
+                    </p>
+                  )}
+                </div>
+              )}
           </div>
           </>
         )}

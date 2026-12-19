@@ -204,9 +204,101 @@
 - Public OSRM/Nominatim/Overpass services remain shared demo infrastructure.
 - Temporary check account `ui.check.s5@example.com` exists in `routewise_db`.
 
+## CORS fix (Idempotency-Key preflight)
+- `CorsConfig` now allows the `Idempotency-Key` request header, together with the existing `Authorization`, `Content-Type`, `Accept` and `Origin` headers. Origins, methods, credentials (`true`) and max age (`3600`) are unchanged. OPTIONS preflight stays permitted without auth; trip endpoints still require a JWT.
+- Added `CorsIntegrationTest` (3 tests): preflight with `Idempotency-Key` accepted; existing origin/method/credential rules and rejection of bad origin or header unchanged; trip endpoints still return 401 without a JWT.
+- Tests: `cd backend; mvn -q -Dtest=CorsIntegrationTest test` passed; `cd backend; mvn test` -> 55 tests, 0 failures, 0 errors, 0 skipped.
+
+## Assistant backend (Phase 5 first slice)
+- Added `POST /api/v1/assistant/chat` with a deterministic rule-based path that works without an LLM key (no `GEMINI_API_KEY` is set). Contract: `docs/api-contracts/ASSISTANT_API.md`.
+- Intents: `ACTIVE_TRIP_PROGRESS`, `NEXT_STOP`, `STOP_STATUS`, `TRIP_SUMMARY`, `TRIP_HISTORY`, `UNKNOWN`.
+- Answers come only from saved trips through `TripService` (same data as `/api/v1/trips`). The assistant never calls the routing engine and never changes a stop. No active trip and empty history return fixed messages with no invented data.
+- New files: `backend/src/main/java/com/routewise/assistant/controller/AssistantController.java`, `assistant/service/AssistantService.java`, `assistant/dto/AssistantChatRequest.java`, `AssistantChatResponse.java`, `AssistantIntent.java`, `AssistantAnswerSource.java`, `backend/src/test/java/com/routewise/assistant/AssistantIntegrationTest.java`.
+- Docs updated: `docs/api-contracts/ASSISTANT_API.md`, `docs/api-contracts/API_CONTRACT_INDEX.md`.
+- Tests: `cd backend; mvn test` -> 63 tests, 0 failures, 0 errors, 0 skipped (8 new assistant tests).
+- Not done yet: Gemini classification/rewrite (blocked on API key and confirmation), frontend chat UI, route `explanation` field (still `null`).
+
+## Session 8 handoff (review fixes, Gemini assistant, chat UI)
+### Phase 1 review
+- Reviewed all backend tests and the uncommitted trip/CORS/assistant changes.
+- Trip save and delivery lock order stays user -> trip -> stop; assistant reads use `TripService` and have no outer transaction, so a caught `NO_ACTIVE_TRIP` cannot mark a transaction rollback-only.
+- JWT filter supports the HttpOnly cookie and Bearer token. All trip and assistant queries filter by the authenticated user id.
+- Fixed validation gaps found in review: null stop entries returned 500 before and now return 400 `VALIDATION_ERROR`; `inputOrder` is bounded to `1..n`; totals now also check that `totalDurationSeconds` matches the sum of stop leg durations (or includes the return leg when `roundTrip` is true); non-finite numbers are rejected.
+- Residual notes not changed: `csrf` is disabled with `SameSite=Lax` cookies, cookie is checked before Bearer token, and `ddl-auto=update` on MySQL is unverified here. H2 tests still do not prove MySQL InnoDB snapshot behavior.
+
+### Phase 2 route explanation and consistency
+- Cause of null `explanation`: `RoutePlanningService` always passed `null` and ignored `includeExplanation`.
+- Now `POST /api/v1/routes/optimize` builds `explanation` (`DETERMINISTIC_TEMPLATE`) when `includeExplanation: true`, from the same totals, order, baseline savings, algorithm metadata and limitations in the response. The frontend sends `includeExplanation: true` and shows the explanation in `ResultsPanel`.
+- Verified next-stop (first `PENDING` stop by saved sequence), stop-status matching, history scoping and saved trip totals in the assistant and trip tests.
+
+### Phase 3 Gemini integration
+- New `GeminiAssistantClient` (backend only) reads `routewise.llm.*` (`GEMINI_API_KEY`, `GEMINI_MODEL`, `LLM_TIMEOUT_MS`). No key means the client is unavailable and the rule-based path runs.
+- When available, Gemini chooses one intent name. Unknown, failed or slow replies keep the rule-based intent.
+- Gemini rewrites the backend-built answer only. A reword is accepted only when it is non-empty, max 800 chars, and keeps exactly the same numbers as the factual answer. Any added, dropped or changed number rejects it and returns `RULE_BASED`.
+- `AssistantAnswerSource` now has `GEMINI` beside `RULE_BASED`. Gemini never changes stops and never calls the routing engine.
+- Tests use a mocked `GeminiAssistantClient`. No real `GEMINI_API_KEY` is set, so live Gemini calls were not tested.
+
+### Phase 4 frontend chat UI
+- New protected `/assistant` page (`AssistantPage.jsx` / `AssistantPage.css`), service `assistantService.js`, navbar links (desktop and mobile) and route in `App.jsx`.
+- Shows suggested questions, message bubbles, loading state, error banner with Retry, empty-trip callout with planner link, delivery snapshot (trip id, status, total/delivered/pending counts, progress bar) and matched stop reference.
+- Uses existing RouteWise tokens, fonts, radii and button styles.
+
+### Verification
+- `cd backend; mvn test` -> 73 tests, 0 failures, 0 errors, 0 skipped (new: `AssistantGeminiIntegrationTest` 6, `RouteExplanationContractTest` 1, `TripValidationEdgeCaseTest` 3).
+- `cd frontend; npm test` -> 5 files, 32 tests, 32 passed (new `assistantService.test.js` 3; route payload test updated to `includeExplanation: true`).
+- `cd frontend; npm run build` -> passed (1686 modules).
+- Live browser check at `http://localhost:5173/assistant` with a temporary signed-in user and saved trip: suggested questions, progress reply with Trip #1 snapshot, and next-stop reply with matched stop reference all showed correctly, with no console errors after login. The temporary user and trip were deleted after the check.
+- Live backend check: `POST /api/v1/routes/optimize` with `includeExplanation: true` returned a non-null `DETERMINISTIC_TEMPLATE` explanation from a real OSRM route (26.1 km, 25 min). The results panel explanation block was not viewed with a live optimized route.
+- Not verified: live Gemini call (no key). Browser check used a narrow panel width; desktop layout and phone width were not both checked.
+- Edge note found during the browser check: open the frontend at `http://localhost:5173` (not `127.0.0.1`) with the default API URL `http://localhost:8080`; the `SameSite=Lax` auth cookie is not sent when the page host and API host differ.
+
+## Map and GPS consistency fix
+- Cause 1: when reverse geocoding succeeded, the planner used the reverse-geocoded coordinates for the start instead of the raw GPS reading. The S marker and the GPS marker could sit at different points. The start now always keeps the exact GPS coordinates (`pinLocationToReading`); reverse geocoding supplies only the label and address.
+- Cause 2: the map focus effect tracked the live GPS position, so repeated tracking updates moved the map after the first locate request. It now moves only when the focus token changes (one move per user request).
+- Map markers and the GPS marker now reject any point with a missing or non-finite latitude or longitude.
+- Files: `frontend/src/utils/geoCoordinates.js`, `frontend/src/tests/geoCoordinates.test.js`, `frontend/src/components/maps/RouteMap.jsx`, `frontend/src/pages/planner/PlannerPage.jsx`.
+- Checks: `cd frontend; npm test` -> 6 files, 35 tests passed; `npm run build` -> passed. Not checked with real device GPS.
+
+### GPS accuracy and focus follow-up
+- Cause 3: one-off location reads allowed cached positions (`maximumAge: 5000`) and accepted the first coarse Wi-Fi/network estimate. `useGeolocation.locate` now uses `maximumAge: 0`. When the first fix is coarser than 60 m, it watches for up to 5 s for a more accurate device GPS fix and returns the best reading. The planner shows a low-accuracy note when the error is above 100 m.
+- Cause 4: the map focus used the shared GPS state, so a slow state update could move the map to the older reading. The focus now stores the exact reading coordinates with the focus token (`gpsFocus`), so the map always moves to the point the user just located.
+- Files: `frontend/src/hooks/useGeolocation.js`, `frontend/src/components/maps/RouteMap.jsx`, `frontend/src/pages/planner/PlannerPage.jsx`.
+- Checks: `cd frontend && npm test -- --run && npm run build` -> 35 tests passed, build passed. Not checked with real device GPS.
+
+### Current-location acquisition rewrite
+- Cause 5: the one-off read used `getCurrentPosition` and then a separate 5 s watch. A phone with a cold GPS lock could return only a coarse network fix in that window, and an insecure page (HTTP on a LAN address) failed late with a generic error.
+- `useGeolocation.locate` now uses one fresh `watchPosition` (`enableHighAccuracy: true`, `maximumAge: 0`). It keeps the most accurate reading, finishes at once when accuracy is 20 m or better, waits 1.5 s for improvement after a 60 m-or-better fix, and waits up to 15 s when the first fix is a coarse network estimate so a device GPS fix can arrive. A second locate click reuses the pending request. A pending locate is cancelled on unmount.
+- Permission denial and missing location service fail at once with a clear message. Timeouts wait for the hard timer, then return the best fix if one exists.
+- `useGeolocation` marks location as unsupported on an insecure page (not HTTPS or localhost) and the planner explains this.
+- The planner GPS note now shows the exact GPS point (5 decimal places). Above 100 m it says the point may be a network estimate, not device GPS.
+- Files: `frontend/src/hooks/useGeolocation.js`, `frontend/src/pages/planner/PlannerPage.jsx`, `frontend/src/components/planner/PlannerForm.jsx`.
+- Checks: `cd frontend && npm test -- --run && npm run build` -> 6 files, 35 tests passed; build passed (1687 modules). Not checked with real device GPS.
+
+## Session: Final Map UI and GPS Improvements
+- Removed the dev-only GPS diagnostics panel and its rendering from the Planner page; underlying GPS functionality remains.
+- Current location now shows as a blue marker with a popup containing "Your Current Location" and the detected address; map centers on the user's location.
+- Reverse geocoding results are cached; addresses are used for the start field and marker popups.
+- Optimized stop numbering, route line, and map bounds continue to use backend orderedStops.visitOrder.
+- Origin marker restyled green; destination markers remain orange; current location remains blue.
+- Checks: `cd frontend && npm test -- --run` -> 6 files, 35 tests passed; `npm run build` -> 1687 modules passed; "GPS diagnostics" absent from production dist.
+
+## Session: Assistant enhancement
+- Enhanced Assistant answers with delivery progress lists (completed/remaining), completion percentage, next-stop address, optimized stop sequence, remaining stops, and trip history distance.
+- Improved intent detection for more natural-language phrasings.
+- Updated assistant integration tests to match new answer formats.
+- Checks: backend `mvn test` -> 73 tests passed; frontend `npm test` -> 35 tests passed; `npm run build` passed.
+
+## Session: Save Trip and My Trips workflow
+- Added frontend trip service (`frontend/src/services/trips/tripService.js`) reusing existing `/api/v1/trips` APIs: save, list, get, mark delivered, plus payload builder from an optimized route.
+- Added a clearly visible Save Trip button below optimized route results in `PlannerPage.jsx`, disabled until a valid non-stale route is optimized. It prevents duplicate submissions with an idempotency key and saving state, then shows a success notification with links to the saved trip and My Trips.
+- Added My Trips page (`/trips`) and trip detail page (`/trips/:tripId`) with optimized stop order on the map, delivery progress and per-stop Mark delivered actions.
+- Added navbar links (desktop and mobile) to My trips and protected routes in `App.jsx`.
+- Assistant already reads saved trips through `TripService`; no backend changes were needed.
+- Checks: backend `mvn test` -> 73 tests passed; frontend `npm test -- --run` -> 35 tests passed; frontend `npm run build` -> 1692 modules passed.
+- Not verified: live browser GPS, live backend integration with a real optimized route, and real device delivery flow.
+
 ## NEXT
-**Phase 5: assistant and explanation backend**
-Define `/api/v1/assistant/**` contract, then add LLM explanation with a deterministic template fallback. After that, journeys/history persistence (`/api/v1/journeys/**`) for the dashboard. Do not change the Phase 4 contract fields without a documented decision.
+Add journeys/history persistence (`/api/v1/journeys/**`) for the dashboard, or run one live browser check of `/assistant` and the new route explanation block. Set `GEMINI_API_KEY` locally to try real Gemini classification and rewording. Do not change the Phase 4 contract fields without a documented decision.
 
 ## Decisions confirmed
 - MySQL schema/database: `routewise_db` verified live on MySQL 8.0 (`routewise_user`@`localhost`), preserving all pre-existing tables and user rows.
