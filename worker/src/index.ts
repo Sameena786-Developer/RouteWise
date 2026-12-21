@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 import type { Env } from './types';
 import { ensureSchema, getDb } from './db';
 import { hashPassword, verifyPassword, createToken, verifyToken, getUserFromRequest, buildCookie, clearCookie } from './auth';
-import { geocode as geocodeFn, optimize as optimizeFn } from './optimize';
+import { geocode as geocodeFn, optimize as optimizeFn, geocodeList, reverseGeocode } from './optimize';
 import { listTrips, getTrip, saveTrip, updateStopDelivery } from './trips';
 import { answerAssistant } from './assistant';
 
@@ -84,17 +84,17 @@ app.get('/api/v1/users/me', async (c) => {
 app.get('/api/v1/routes/config', async (c) => {
   return json(c, {
     vehicles: [
-      { code: 'CAR', displayName: 'Car', motorized: true, efficiencyKmPerLiter: 15 },
-      { code: 'MOTORCYCLE', displayName: 'Motorcycle', motorized: true, efficiencyKmPerLiter: 45 },
-      { code: 'VAN', displayName: 'Van', motorized: true, efficiencyKmPerLiter: 11 },
-      { code: 'WALKING', displayName: 'Walking', motorized: false, efficiencyKmPerLiter: null },
+      { id: 'CAR', label: 'Car', motorized: true, efficiencyKmPerLiter: 15 },
+      { id: 'MOTORCYCLE', label: 'Motorcycle', motorized: true, efficiencyKmPerLiter: 45 },
+      { id: 'VAN', label: 'Van', motorized: true, efficiencyKmPerLiter: 11 },
+      { id: 'WALKING', label: 'Walking', motorized: false, efficiencyKmPerLiter: null },
     ],
     priorities: [
-      { code: 'MIN_TIME', displayName: 'Fastest time', requiresFuel: false },
-      { code: 'MIN_DISTANCE', displayName: 'Shortest distance', requiresFuel: false },
-      { code: 'MIN_FUEL', displayName: 'Least fuel', requiresFuel: true },
-      { code: 'MIN_COST', displayName: 'Lowest cost', requiresFuel: true },
-      { code: 'BALANCED', displayName: 'Balanced', requiresFuel: false },
+      { id: 'MIN_TIME', label: 'Fastest time', requiresFuel: false },
+      { id: 'MIN_DISTANCE', label: 'Shortest distance', requiresFuel: false },
+      { id: 'MIN_FUEL', label: 'Least fuel', requiresFuel: true },
+      { id: 'MIN_COST', label: 'Lowest cost', requiresFuel: true },
+      { id: 'BALANCED', label: 'Balanced', requiresFuel: false },
     ],
     fuelDefaults: { priceInrPerLiter: 102.0, carKmPerLiter: 15, motorcycleKmPerLiter: 45, vanKmPerLiter: 11, note: 'Estimates based on configurable efficiency and static fuel price.' },
     providerStatus: {
@@ -123,11 +123,13 @@ app.post('/api/v1/routes/optimize', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const origin = body.origin;
   const destinations = body.destinations || [];
-  const vehicle = body.vehicle || 'CAR';
+  const vehicle = body.vehicleType || body.vehicle || 'CAR';
   const priority = body.priority || 'MIN_DISTANCE';
   if (!origin || !Array.isArray(destinations) || destinations.length === 0) return err(c, 'Invalid request', 400, 'VALIDATION_ERROR');
   if (vehicle === 'WALKING' && (priority === 'MIN_FUEL' || priority === 'MIN_COST')) return err(c, 'Fuel objective not allowed for walking', 400, 'VALIDATION_ERROR');
-  const result = await optimizeFn({ origin, destinations, vehicle, priority });
+  // normalize origin/dest to LocationPoint (lat/lng)
+  const norm = (p: any) => ({ label: p.label, lat: p.latitude ?? p.lat, lng: p.longitude ?? p.lng, formattedAddress: p.formattedAddress, placeId: p.placeId, state: p.state, countryCode: p.countryCode });
+  const result = await optimizeFn({ origin: norm(origin), destinations: destinations.map(norm), vehicle, priority, roundTrip: !!body.roundTrip, includeExplanation: !!body.includeExplanation });
   return json(c, result);
 });
 
@@ -135,8 +137,27 @@ app.post('/api/v1/routes/optimize', async (c) => {
 app.get('/api/v1/locations/search', async (c) => {
   const q = c.req.query('q') || '';
   if (q.length < 2) return json(c, []);
-  const pt = await geocodeFn(q);
-  return json(c, pt ? [pt] : []);
+  const list = await geocodeList(q, 6);
+  return json(c, list);
+});
+
+// Autocomplete
+app.get('/api/v1/locations/autocomplete', async (c) => {
+  const q = c.req.query('q') || '';
+  const limit = parseInt(c.req.query('limit') || '6', 10);
+  if (q.length < 2) return json(c, []);
+  const list = await geocodeList(q, Math.min(Math.max(limit, 1), 8));
+  return json(c, list);
+});
+
+// Reverse geocoding
+app.get('/api/v1/locations/reverse', async (c) => {
+  const lat = parseFloat(c.req.query('lat') || '');
+  const lon = parseFloat(c.req.query('lon') || '');
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return err(c, 'Invalid coordinates', 400, 'VALIDATION_ERROR');
+  const r = await reverseGeocode(lat, lon);
+  if (!r) return err(c, 'No results', 404, 'NOT_FOUND');
+  return json(c, r);
 });
 
 // Trips
@@ -173,13 +194,15 @@ app.patch('/api/v1/trips/:id/stops/:stopId', async (c) => {
 });
 
 // Assistant
-app.post('/api/v1/assistant', async (c) => {
+async function handleAssistant(c: any) {
   const u = await getUserFromRequest(c.env, c.req.raw);
   if (!u) return err(c, 'Unauthorized', 401, 'UNAUTHORIZED');
   const body = await c.req.json().catch(() => ({}));
   const result = await answerAssistant(c.env, u.userId, body.message || '');
   return json(c, result);
-});
+}
+app.post('/api/v1/assistant', handleAssistant);
+app.post('/api/v1/assistant/chat', handleAssistant);
 
 // Static assets fallback
 app.all('*', async (c) => {
