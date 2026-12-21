@@ -1,8 +1,8 @@
-const DEFAULT_API_BASE_URL = 'http://localhost:8080/api/v1';
+const API_BASE_URL_VALUE = import.meta.env.DEV
+  ? 'http://localhost:8080/api/v1'
+  : '/api/v1';
 
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
-).replace(/\/+$/, '');
+export const API_BASE_URL = API_BASE_URL_VALUE.replace(/\/+$/, '');
 
 export class ApiClientError extends Error {
   constructor(message, { status = 0, code = 'NETWORK_ERROR', details = [] } = {}) {
@@ -26,10 +26,6 @@ async function parseJsonSafely(response) {
   }
 }
 
-/**
- * Centralized HTTP client aligned with RouteWise backend ApiResponse / ApiErrorResponse contracts.
- * Sends HttpOnly authentication cookies automatically via credentials: 'include'.
- */
 export async function apiRequest(path, options = {}) {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const url = `${API_BASE_URL}${normalizedPath}`;
