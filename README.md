@@ -38,12 +38,14 @@ Never commit real credentials, passwords, or JWT signing keys.
 
 ### Backend (Spring Boot)
 ```powershell
+# Start the backend on port 8080. Ensure the local MySQL80 service is running.
+$env:PORT = "8080"
 cd backend
-mvn clean test
-mvn clean package
 mvn spring-boot:run
 ```
 Backend default URL: `http://localhost:8080` (Health endpoint: `GET http://localhost:8080/api/v1/health`).
+
+Note: `.env` connects to the local MySQL80 service on port 3306 as `routewise_user`. If you use a different MySQL instance, update `.env` (`MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USERNAME`, `MYSQL_PASSWORD`) before starting.
 
 ### Frontend (React + Vite)
 ```powershell

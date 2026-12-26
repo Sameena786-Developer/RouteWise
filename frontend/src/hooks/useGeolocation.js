@@ -99,15 +99,20 @@ export function useGeolocation() {
     let settled = false;
     let best = null;
     let firstReadingSent = false;
-    let watchId = null;
+    const watchIds = [];
     let hardTimer = null;
     let graceTimer = null;
+    let fallbackTimer = null;
+    let fallbackStarted = false;
 
-    function clearTimersAndWatch() {
-      if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-      }
+    function clearTimersAndWatches() {
+      watchIds.splice(0).forEach((id) => {
+        try {
+          navigator.geolocation.clearWatch(id);
+        } catch {
+          // ignore
+        }
+      });
       if (hardTimer !== null) {
         clearTimeout(hardTimer);
         hardTimer = null;
@@ -116,6 +121,10 @@ export function useGeolocation() {
         clearTimeout(graceTimer);
         graceTimer = null;
       }
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
     }
 
     function finish(reading, err) {
@@ -123,7 +132,7 @@ export function useGeolocation() {
         return;
       }
       settled = true;
-      clearTimersAndWatch();
+      clearTimersAndWatches();
       locateRef.current = null;
       if (reading) {
         setPosition(reading);
@@ -140,7 +149,7 @@ export function useGeolocation() {
         return;
       }
       settled = true;
-      clearTimersAndWatch();
+      clearTimersAndWatches();
       locateRef.current = null;
       resolveOuter(null);
     }
@@ -178,21 +187,53 @@ export function useGeolocation() {
         finish(best);
         return;
       }
-      // Permission denial or missing location service is final.
-      // A timeout (code 3) can be temporary, so the hard timer handles it.
-      if (err?.code === 1 || err?.code === 2) {
+      // Permission denial is final.
+      if (err?.code === 1) {
         finish(null, err);
+        return;
+      }
+      // Position unavailable or timeout: try a low-accuracy network fallback.
+      startFallback();
+    }
+
+    function startFallback() {
+      if (settled || best || fallbackStarted) {
+        return;
+      }
+      fallbackStarted = true;
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      try {
+        const id = navigator.geolocation.watchPosition(accept, handleError, {
+          enableHighAccuracy: false,
+          timeout: LOCATE_TIMEOUT_MS,
+          maximumAge: 0,
+        });
+        watchIds.push(id);
+      } catch {
+        // ignore
       }
     }
 
-    watchId = navigator.geolocation.watchPosition(accept, handleError, {
-      enableHighAccuracy: true,
-      timeout: LOCATE_TIMEOUT_MS,
-      maximumAge: 0,
-    });
+    // Primary: ask for a precise device GPS fix.
+    try {
+      const id = navigator.geolocation.watchPosition(accept, handleError, {
+        enableHighAccuracy: true,
+        timeout: LOCATE_TIMEOUT_MS,
+        maximumAge: 0,
+      });
+      watchIds.push(id);
+    } catch {
+      startFallback();
+    }
+
+    // If no precise fix arrives, fall back to a network location.
+    fallbackTimer = setTimeout(() => startFallback(), 5000);
 
     // Stop waiting if no usable fix arrives.
-    hardTimer = setTimeout(() => finish(best, { code: 3 }), LOCATE_TIMEOUT_MS + 1000);
+    hardTimer = setTimeout(() => finish(best, best ? null : { code: 3 }), LOCATE_TIMEOUT_MS + 1000);
 
     return promise;
   }, [supported, secureContext]);
