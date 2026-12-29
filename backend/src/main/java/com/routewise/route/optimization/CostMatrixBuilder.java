@@ -1,7 +1,9 @@
 package com.routewise.route.optimization;
 
+import com.routewise.route.dto.DeliveryPriority;
 import com.routewise.route.dto.LocationPointDto;
 import com.routewise.route.dto.OptimizationPriority;
+import com.routewise.route.dto.PriorityMode;
 import com.routewise.route.dto.VehicleType;
 import com.routewise.route.provider.RouteMatrixResult;
 import java.util.ArrayList;
@@ -35,9 +37,15 @@ public class CostMatrixBuilder {
             RouteMatrixResult matrix,
             VehicleType vehicleType,
             OptimizationPriority priority,
-            FuelEstimator.ResolvedAssumptions fuelAssumptions
+            FuelEstimator.ResolvedAssumptions fuelAssumptions,
+            List<DeliveryPriority> destinationPriorities,
+            PriorityMode priorityMode
     ) {
         int n = allLocations.size();
+        int destinationCount = n - 1;
+        List<DeliveryPriority> priorities = destinationPriorities == null
+                ? java.util.Collections.nCopies(destinationCount, DeliveryPriority.MEDIUM)
+                : destinationPriorities;
         double[][] distances = matrix.distanceMeters();
         double[][] durations = matrix.durationSeconds();
         double[][] weights = new double[n][n];
@@ -63,7 +71,7 @@ public class CostMatrixBuilder {
                 }
                 double d = Math.max(0.0, distances[i][j]);
                 double t = Math.max(0.0, durations[i][j]);
-                weights[i][j] = switch (priority) {
+                double baseWeight = switch (priority) {
                     case MIN_TIME -> t;
                     case MIN_DISTANCE -> d;
                     case MIN_FUEL -> {
@@ -77,6 +85,18 @@ public class CostMatrixBuilder {
                     }
                     case BALANCED -> 0.50 * (t / maxDuration) + 0.50 * (d / maxDistance);
                 };
+                DeliveryPriority destinationPriority = (j >= 1 && j - 1 < priorities.size())
+                        ? DeliveryPriority.fromNullable(priorities.get(j - 1))
+                        : DeliveryPriority.MEDIUM;
+                if (priorityMode == PriorityMode.BALANCED) {
+                    double priorityFactor = switch (destinationPriority) {
+                        case HIGH -> 0.65;
+                        case MEDIUM -> 0.85;
+                        case LOW -> 1.0;
+                    };
+                    baseWeight = baseWeight * priorityFactor;
+                }
+                weights[i][j] = baseWeight;
             }
         }
 

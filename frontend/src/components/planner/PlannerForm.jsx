@@ -20,6 +20,9 @@ export function PlannerForm({
   onAddDestination,
   onRemoveDestination,
   onMoveDestination,
+  onDeliveryPriorityChange,
+  priorityMode,
+  onPriorityModeChange,
   vehicleType,
   onVehicleChange,
   priority,
@@ -100,6 +103,7 @@ export function PlannerForm({
           onAdd={onAddDestination}
           onRemove={onRemoveDestination}
           onMove={onMoveDestination}
+          onDeliveryPriorityChange={onDeliveryPriorityChange}
           typing={typing?.field === 'stop' ? typing : null}
         />
 
@@ -140,6 +144,22 @@ export function PlannerForm({
           vehicleType={vehicleType}
           disabled={disabled}
         />
+        <label className="rw-field">
+          <span className="rw-field__label">Delivery priority mode</span>
+          <select
+            value={priorityMode || 'BALANCED'}
+            onChange={(event) => onPriorityModeChange?.(event.target.value)}
+            disabled={disabled}
+          >
+            <option value="STRICT">Strict priority: high, then medium, then low</option>
+            <option value="BALANCED">Balanced priority: prefer urgent stops while balancing distance and time</option>
+          </select>
+          <span className="rw-field__hint">
+            {priorityMode === 'STRICT'
+              ? 'High-priority deliveries are completed before medium and low stops.'
+              : 'Urgent stops are preferred while total distance and travel time stay balanced.'}
+          </span>
+        </label>
         {priorityError && <p className="rw-field__error">{priorityError}</p>}
       </div>
 

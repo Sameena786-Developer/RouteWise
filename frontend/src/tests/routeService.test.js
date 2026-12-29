@@ -58,10 +58,12 @@ describe('routeService payload mapping', () => {
 
     expect(Object.keys(payload).sort()).toEqual(
       [
+        'destinationPriorities',
         'destinations',
         'includeExplanation',
         'origin',
         'priority',
+        'priorityMode',
         'roundTrip',
         'shortestPathAlgorithm',
         'vehicleType',

@@ -297,8 +297,17 @@
 - Checks: backend `mvn test` -> 73 tests passed; frontend `npm test -- --run` -> 35 tests passed; frontend `npm run build` -> 1692 modules passed.
 - Not verified: live browser GPS, live backend integration with a real optimized route, and real device delivery flow.
 
+## Session: Priority optimization, live navigation panel and traffic fallback
+- Added `DeliveryPriority` (HIGH/MEDIUM/LOW) and `PriorityMode` (STRICT/BALANCED).
+- `RouteOptimizeRequest` now accepts `destinationPriorities` and `priorityMode` (backward-compatible constructor retained).
+- `RouteOptimizeResponse.OptimizedStop` now carries `deliveryPriority`; `OptimizationInfo` carries `priorityMode`.
+- `CostMatrixBuilder` applies a priority bias in balanced mode; `RouteOptimizationEngine` adds strict priority grouping via nearest-neighbour within priority groups.
+- Frontend planner supports per-destination priority selectors, a delivery-priority mode selector, priority badges in results, and a live navigation panel with voice guidance, deviation warning and pause/resume/stop controls.
+- Traffic is explicitly reported as unavailable with a labelled fallback; no fake traffic data is generated.
+- Checks: backend `mvn test` -> 73 tests passed; frontend `npm test -- --run` -> 35 tests passed; frontend `npm run build` passed.
+
 ## NEXT
-Add journeys/history persistence (`/api/v1/journeys/**`) for the dashboard, or run one live browser check of `/assistant` and the new route explanation block. Set `GEMINI_API_KEY` locally to try real Gemini classification and rewording. Do not change the Phase 4 contract fields without a documented decision.
+Add a real traffic provider integration if a key becomes available, add journeys/history persistence (`/api/v1/journeys/**`) for the dashboard, and test live device GPS/navigation on Android Chrome. Set `GEMINI_API_KEY` locally to try real Gemini classification and rewording. Do not change the Phase 4 contract fields without a documented decision.
 
 ## Decisions confirmed
 - MySQL schema/database: `routewise_db` verified live on MySQL 8.0 (`routewise_user`@`localhost`), preserving all pre-existing tables and user rows.

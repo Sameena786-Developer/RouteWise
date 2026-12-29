@@ -22,6 +22,7 @@ public record RouteOptimizeResponse(
             int visitOrder,
             int inputOrder,
             LocationPointDto location,
+            DeliveryPriority deliveryPriority,
             RouteLeg legFromPrevious
     ) {
     }
@@ -96,6 +97,7 @@ public record RouteOptimizeResponse(
 
     public record OptimizationInfo(
             OptimizationPriority priority,
+            PriorityMode priorityMode,
             VehicleType vehicleType,
             boolean roundTrip,
             String orderAlgorithm,

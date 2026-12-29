@@ -39,13 +39,21 @@ export function buildOptimizePayload({
   destinations,
   vehicleType,
   priority,
+  priorityMode,
   roundTrip = false,
 }) {
+  const resolvedDestinations = (destinations ?? []).map((dest) =>
+    dest && dest.location ? dest.location : dest
+  );
   return {
     origin: toLocationPoint(origin),
-    destinations: destinations.map((dest) => toLocationPoint(dest)),
+    destinations: resolvedDestinations.map((dest) => toLocationPoint(dest)),
+    destinationPriorities: (destinations ?? []).map(
+      (dest) => (dest && dest.deliveryPriority) || 'MEDIUM'
+    ),
     vehicleType,
     priority,
+    priorityMode: priorityMode || 'BALANCED',
     shortestPathAlgorithm: 'AUTO',
     roundTrip: Boolean(roundTrip),
     includeExplanation: true,

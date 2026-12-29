@@ -18,6 +18,7 @@ export function DestinationList({
   onAdd,
   onRemove,
   onMove,
+  onDeliveryPriorityChange,
   typing = null,
 }) {
   const atLimit = destinations.length >= maxDestinations;
@@ -89,6 +90,20 @@ export function DestinationList({
               {index + 1}
             </span>
             <div className="rw-stops__field">
+              <label className="rw-stops__priority">
+                <span>Priority</span>
+                <select
+                  value={stop.deliveryPriority || 'MEDIUM'}
+                  onChange={(event) =>
+                    onDeliveryPriorityChange?.(stop.id, event.target.value)
+                  }
+                  disabled={disabled}
+                >
+                  <option value="HIGH">High (urgent)</option>
+                  <option value="MEDIUM">Medium (normal)</option>
+                  <option value="LOW">Low (non-urgent)</option>
+                </select>
+              </label>
               <LocationAutocomplete
                 id={`destination-${stop.id}`}
                 label={`Stop ${index + 1}`}

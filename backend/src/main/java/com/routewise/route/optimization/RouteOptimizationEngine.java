@@ -1,11 +1,14 @@
 package com.routewise.route.optimization;
 
+import com.routewise.route.dto.DeliveryPriority;
 import com.routewise.route.dto.LocationPointDto;
 import com.routewise.route.dto.OptimizationPriority;
+import com.routewise.route.dto.PriorityMode;
 import com.routewise.route.dto.RouteOptimizeResponse;
 import com.routewise.route.dto.ShortestPathAlgorithm;
 import com.routewise.route.dto.VehicleType;
 import com.routewise.route.provider.RouteMatrixResult;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
@@ -62,15 +65,42 @@ public class RouteOptimizationEngine {
             FuelEstimator.ResolvedAssumptions fuelAssumptions
     ) {
         int k = allLocations.size() - 1;
+        List<DeliveryPriority> priorities = java.util.Collections.nCopies(k, DeliveryPriority.MEDIUM);
+        return optimize(allLocations, matrix, vehicleType, priority, shortestPathAlgorithm, roundTrip,
+                fuelAssumptions, priorities, PriorityMode.BALANCED);
+    }
+
+    public OptimizationResult optimize(
+            List<LocationPointDto> allLocations,
+            RouteMatrixResult matrix,
+            VehicleType vehicleType,
+            OptimizationPriority priority,
+            ShortestPathAlgorithm shortestPathAlgorithm,
+            boolean roundTrip,
+            FuelEstimator.ResolvedAssumptions fuelAssumptions,
+            List<DeliveryPriority> destinationPriorities,
+            PriorityMode priorityMode
+    ) {
+        int k = allLocations.size() - 1;
+        List<DeliveryPriority> priorities = destinationPriorities == null
+                ? java.util.Collections.nCopies(k, DeliveryPriority.MEDIUM)
+                : destinationPriorities;
         CostMatrixBuilder.ObjectiveGraphBundle bundle =
-                costMatrixBuilder.build(allLocations, matrix, vehicleType, priority, fuelAssumptions);
+                costMatrixBuilder.build(allLocations, matrix, vehicleType, priority, fuelAssumptions,
+                        priorities, priorityMode);
 
         List<Integer> optimizedIndices;
         String orderAlgorithm;
         boolean exactOptimal;
         String orderNote;
 
-        if (k <= HeldKarpOptimizer.MAX_EXACT_DESTINATIONS) {
+        PriorityMode mode = PriorityMode.fromNullable(priorityMode);
+        if (mode == PriorityMode.STRICT) {
+            optimizedIndices = strictPriorityOrder(priorities, bundle.weights(), roundTrip);
+            orderAlgorithm = "STRICT_DELIVERY_PRIORITY_NN";
+            exactOptimal = false;
+            orderNote = "Strict delivery-priority order: high-priority stops are completed before medium, and medium before low; each priority group is ordered with nearest-neighbour on the selected objective. Global optimality is not guaranteed.";
+        } else if (k <= HeldKarpOptimizer.MAX_EXACT_DESTINATIONS) {
             optimizedIndices = heldKarpOptimizer.optimize(bundle.weights(), roundTrip);
             orderAlgorithm = "EXACT_HELD_KARP";
             exactOptimal = true;
@@ -133,6 +163,47 @@ public class RouteOptimizationEngine {
                 Math.max(1L, aStarResult.elapsedNanos() / 1_000L),
                 "Evaluated on the weighted waypoint graph (origin to final stop) using non-negative priority costs and an admissible Haversine lower-bound heuristic for A*; street-level road geometry comes from the routing provider."
         );
+    }
+
+    private static List<Integer> strictPriorityOrder(
+            List<DeliveryPriority> priorities,
+            double[][] weights,
+            boolean roundTrip
+    ) {
+        List<Integer> high = new ArrayList<>();
+        List<Integer> medium = new ArrayList<>();
+        List<Integer> low = new ArrayList<>();
+        for (int i = 0; i < priorities.size(); i++) {
+            DeliveryPriority p = DeliveryPriority.fromNullable(priorities.get(i));
+            if (p == DeliveryPriority.HIGH) {
+                high.add(i);
+            } else if (p == DeliveryPriority.LOW) {
+                low.add(i);
+            } else {
+                medium.add(i);
+            }
+        }
+        List<List<Integer>> groups = List.of(high, medium, low);
+        List<Integer> result = new ArrayList<>();
+        int currentNode = 0; // origin matrix index
+        for (List<Integer> group : groups) {
+            List<Integer> remaining = new ArrayList<>(group);
+            while (!remaining.isEmpty()) {
+                int bestIndex = remaining.get(0);
+                double bestWeight = weights[currentNode][bestIndex + 1];
+                for (int candidate : remaining) {
+                    double w = weights[currentNode][candidate + 1];
+                    if (w < bestWeight) {
+                        bestWeight = w;
+                        bestIndex = candidate;
+                    }
+                }
+                result.add(bestIndex);
+                remaining.remove(Integer.valueOf(bestIndex));
+                currentNode = bestIndex + 1;
+            }
+        }
+        return result;
     }
 
     private static double[] sumMatrixMetrics(

@@ -29,6 +29,7 @@ import { PlannerForm } from '../../components/planner/PlannerForm';
 import { VoiceCommandBar } from '../../components/planner/VoiceCommandBar';
 import { ResultsPanel } from '../../components/planner/ResultsPanel';
 import { RouteMap } from '../../components/maps/RouteMap';
+import { LiveNavigationPanel } from '../../components/planner/LiveNavigationPanel';
 import '../planner/PlannerPage.css';
 
 // Demo tour: real autocomplete and real routing calls, typed out step by step.
@@ -62,9 +63,10 @@ export function PlannerPage() {
   const geo = useGeolocation();
 
   const [origin, setOrigin] = useState(null);
-  const [destinations, setDestinations] = useState([{ id: 1, location: null }]);
+  const [destinations, setDestinations] = useState([{ id: 1, location: null, deliveryPriority: 'MEDIUM' }]);
   const [vehicleType, setVehicleType] = useState(null);
   const [priority, setPriority] = useState(null);
+  const [priorityMode, setPriorityMode] = useState('BALANCED');
   const [roundTrip, setRoundTrip] = useState(false);
 
   const [result, setResult] = useState(null);
@@ -82,6 +84,9 @@ export function PlannerPage() {
   const [gpsNote, setGpsNote] = useState('');
   const [gpsAddress, setGpsAddress] = useState('');
   const [gpsFocus, setGpsFocus] = useState({ token: 0, latitude: null, longitude: null });
+  const [navigationActive, setNavigationActive] = useState(false);
+  const [navigationPaused, setNavigationPaused] = useState(false);
+  const [navigationMuted, setNavigationMuted] = useState(false);
   const [demo, setDemo] = useState({ status: 'idle', step: 0, total: DEMO_TOTAL_STEPS, caption: '', summary: '' });
   const [demoTyping, setDemoTyping] = useState(null);
 
@@ -155,7 +160,10 @@ export function PlannerPage() {
     if (destinations.length >= max) {
       return;
     }
-    setDestinations((prev) => [...prev, { id: nextStopIdRef.current++, location: null }]);
+    setDestinations((prev) => [
+      ...prev,
+      { id: nextStopIdRef.current++, location: null, deliveryPriority: 'MEDIUM' },
+    ]);
     markStale();
   }
 
@@ -194,6 +202,18 @@ export function PlannerPage() {
     markStale();
   }
 
+  function handleDeliveryPriorityChange(id, nextPriority) {
+    setDestinations((prev) =>
+      prev.map((stop) => (stop.id === id ? { ...stop, deliveryPriority: nextPriority } : stop))
+    );
+    markStale();
+  }
+
+  function handlePriorityModeChange(nextMode) {
+    setPriorityMode(nextMode);
+    markStale();
+  }
+
   async function handleOptimize(overrides = {}) {
     if (!config) {
       return;
@@ -228,9 +248,10 @@ export function PlannerPage() {
     try {
       const payload = buildOptimizePayload({
         origin: effectiveOrigin,
-        destinations: stopLocations,
+        destinations: effectiveDestinations,
         vehicleType: effectiveVehicleType,
         priority: effectivePriority,
+        priorityMode,
         roundTrip: effectiveRoundTrip,
       });
       const data = await optimizeRoute(payload);
@@ -242,6 +263,8 @@ export function PlannerPage() {
       setResult(data);
       setResultStale(false);
       setStatus('success');
+      setNavigationActive(false);
+      setNavigationPaused(false);
       setSavedTrip(null);
       setSaveTripError(null);
       saveKeyRef.current =
@@ -379,6 +402,33 @@ export function PlannerPage() {
     setGpsNote('Tracking your location. The map will center on your first fix.');
   }
 
+  function handleStartNavigation() {
+    if (!result || resultStale) {
+      return;
+    }
+    geo.startTracking();
+    setNavigationActive(true);
+    setNavigationPaused(false);
+    setGpsNote('Navigation started. Follow the instructions.');
+  }
+
+  function handlePauseNavigation() {
+    geo.stopTracking();
+    setNavigationPaused(true);
+  }
+
+  function handleResumeNavigation() {
+    geo.startTracking();
+    setNavigationPaused(false);
+  }
+
+  function handleStopNavigation() {
+    geo.stopTracking();
+    setNavigationActive(false);
+    setNavigationPaused(false);
+    setGpsNote('Navigation stopped.');
+  }
+
   async function handleVoiceApply(text) {
     if (!config) {
       return;
@@ -470,7 +520,11 @@ export function PlannerPage() {
         );
         const additions = foundStops
           .filter((location) => !existing.has(`${location.label}|${location.latitude}`.toLowerCase()))
-          .map((location) => ({ id: nextStopIdRef.current++, location }));
+          .map((location) => ({
+            id: nextStopIdRef.current++,
+            location,
+            deliveryPriority: 'MEDIUM',
+          }));
         if (additions.length > 0) {
           nextDestinations = [...destinations, ...additions];
           applied.push(`${additions.length} new stop${additions.length === 1 ? '' : 's'} added`);
@@ -479,6 +533,7 @@ export function PlannerPage() {
         nextDestinations = foundStops.map((location) => ({
           id: nextStopIdRef.current++,
           location,
+          deliveryPriority: 'MEDIUM',
         }));
         applied.push(`${foundStops.length} stop${foundStops.length === 1 ? '' : 's'}`);
       }
@@ -611,7 +666,7 @@ export function PlannerPage() {
     setPriority(demoPriority);
     setRoundTrip(false);
 
-    let stops = [{ id: nextStopIdRef.current++, location: null }];
+    let stops = [{ id: nextStopIdRef.current++, location: null, deliveryPriority: 'MEDIUM' }];
     setDestinations(stops);
     setDemo({
       status: 'running',
@@ -652,7 +707,7 @@ export function PlannerPage() {
       }
       const name = DEMO_STOPS[index];
       if (index > 0) {
-        stops = [...stops, { id: nextStopIdRef.current++, location: null }];
+        stops = [...stops, { id: nextStopIdRef.current++, location: null, deliveryPriority: 'MEDIUM' }];
         setDestinations(stops);
         await wait(380);
       }
@@ -794,6 +849,9 @@ export function PlannerPage() {
                 onVehicleChange={handleVehicleChange}
                 priority={priority}
                 onPriorityChange={handlePriorityChange}
+                priorityMode={priorityMode}
+                onPriorityModeChange={handlePriorityModeChange}
+                onDeliveryPriorityChange={handleDeliveryPriorityChange}
                 roundTrip={roundTrip}
                 onRoundTripChange={handleRoundTripChange}
                 errors={errors}
@@ -940,7 +998,23 @@ export function PlannerPage() {
                 </div>
               )}
 
-              <ResultsPanel result={result} config={config} />
+              <ResultsPanel result={result} config={config} onRefreshTraffic={() => handleOptimize()} />
+
+              {result && !resultStale && (
+                <LiveNavigationPanel
+                  result={result}
+                  geo={geo}
+                  active={navigationActive}
+                  paused={navigationPaused}
+                  muted={navigationMuted}
+                  onToggleMute={() => setNavigationMuted((value) => !value)}
+                  onStart={handleStartNavigation}
+                  onPause={handlePauseNavigation}
+                  onResume={handleResumeNavigation}
+                  onStop={handleStopNavigation}
+                  onRecalculate={() => handleOptimize()}
+                />
+              )}
 
               {result && !resultStale && (
                 <div className="rw-save-trip">

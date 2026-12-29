@@ -4,6 +4,8 @@ import com.routewise.common.exception.ApiException;
 import com.routewise.route.dto.LocationPointDto;
 import com.routewise.route.dto.RouteOptimizeRequest;
 import com.routewise.route.dto.RouteOptimizeResponse;
+import com.routewise.route.dto.DeliveryPriority;
+import com.routewise.route.dto.PriorityMode;
 import com.routewise.route.dto.VehicleType;
 import com.routewise.route.optimization.FuelEstimator;
 import com.routewise.route.optimization.RouteOptimizationEngine;
@@ -48,6 +50,10 @@ public class RoutePlanningService {
 
         boolean roundTrip = Boolean.TRUE.equals(request.roundTrip());
         List<LocationPointDto> originalDestinations = List.copyOf(request.destinations());
+        List<DeliveryPriority> deliveryPriorities = request.destinationPriorities();
+        if (deliveryPriorities == null) {
+            deliveryPriorities = java.util.Collections.nCopies(originalDestinations.size(), DeliveryPriority.MEDIUM);
+        }
         List<LocationPointDto> allLocations = new ArrayList<>(1 + originalDestinations.size());
         allLocations.add(request.origin());
         allLocations.addAll(originalDestinations);
@@ -68,7 +74,9 @@ public class RoutePlanningService {
                 request.priority(),
                 request.shortestPathAlgorithm(),
                 roundTrip,
-                fuelAssumptions
+                fuelAssumptions,
+                deliveryPriorities,
+                request.priorityMode()
         );
 
         List<LocationPointDto> orderedWaypoints = new ArrayList<>(1 + optResult.optimizedDestinationIndices().size() + (roundTrip ? 1 : 0));
@@ -93,6 +101,7 @@ public class RoutePlanningService {
                     i + 1,
                     destIdx + 1,
                     originalDestinations.get(destIdx),
+                    DeliveryPriority.fromNullable(deliveryPriorities.get(destIdx)),
                     new RouteOptimizeResponse.RouteLeg(
                             round2(leg.distanceMeters()),
                             round2(leg.durationSeconds()),
@@ -199,6 +208,7 @@ public class RoutePlanningService {
                 ),
                 new RouteOptimizeResponse.OptimizationInfo(
                         request.priority(),
+                        PriorityMode.fromNullable(request.priorityMode()),
                         request.vehicleType(),
                         roundTrip,
                         optResult.orderAlgorithm(),

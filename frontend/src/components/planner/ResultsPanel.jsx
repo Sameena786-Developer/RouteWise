@@ -40,7 +40,7 @@ function SummaryCard({ icon: Icon, label, value }) {
 /**
  * Displays only values returned by the backend. Fuel and cost are hidden for walking.
  */
-export function ResultsPanel({ result, config }) {
+export function ResultsPanel({ result, config, onRefreshTraffic }) {
   if (!result) {
     return null;
   }
@@ -60,6 +60,7 @@ export function ResultsPanel({ result, config }) {
         <h2 className="rw-results__title">Route results</h2>
         <span className="rw-results__status-meta">
           {vehicleLabel(config, info.vehicleType)} · {priorityLabel(config, info.priority)}
+          {info.priorityMode ? ` · ${info.priorityMode === 'STRICT' ? 'strict delivery priority' : 'balanced delivery priority'}` : ''}
           {info.roundTrip ? ' · returns to start' : ''}
         </span>
       </div>
@@ -122,6 +123,11 @@ export function ResultsPanel({ result, config }) {
               <span className="rw-sequence__marker rw-sequence__marker--stop">{stop.visitOrder}</span>
               <div className="rw-sequence__body">
                 <strong>{stop.location?.label}</strong>
+                {stop.deliveryPriority && (
+                  <span className={`rw-delivery-priority rw-delivery-priority--${String(stop.deliveryPriority).toLowerCase()}`}>
+                    {stop.deliveryPriority}
+                  </span>
+                )}
                 {stop.location?.formattedAddress && (
                   <span className="rw-sequence__detail">{stop.location.formattedAddress}</span>
                 )}
@@ -187,6 +193,18 @@ export function ResultsPanel({ result, config }) {
             </li>
           )}
         </ol>
+      </section>
+
+      <section className="rw-results__section">
+        <h3 className="rw-results__heading">
+          Traffic status
+        </h3>
+        <p className="rw-results__inline-note">
+          Traffic data is unavailable: no live traffic provider is configured. Travel times are static road-network estimates, not live traffic.
+        </p>
+        <button type="button" className="btn btn-secondary" onClick={onRefreshTraffic} disabled={!onRefreshTraffic}>
+          Refresh traffic
+        </button>
       </section>
 
       {result.explanation && (
