@@ -61,7 +61,9 @@ const ARRIVAL_METERS = 30;
 export function LiveNavigationPanel({ result, geo, active, paused, muted, onToggleMute, onStart, onPause, onResume, onStop, onRecalculate }) {
   const [speechSupported, setSpeechSupported] = useState(false);
   const [listeningSupported, setListeningSupported] = useState(false);
+  const [currentStopIndex, setCurrentStopIndex] = useState(0);
   const lastSpokenRef = useRef('');
+  const lastArrivalRef = useRef('');
 
   useEffect(() => {
     setSpeechSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
@@ -71,9 +73,14 @@ export function LiveNavigationPanel({ result, geo, active, paused, muted, onTogg
     );
   }, []);
 
+  useEffect(() => {
+    setCurrentStopIndex(0);
+    lastArrivalRef.current = '';
+  }, [result]);
+
   const polyline = Array.isArray(result?.fullPolyline) ? result.fullPolyline : [];
   const stops = result?.orderedStops ?? [];
-  const nextStop = stops[0] ?? null;
+  const nextStop = stops[currentStopIndex] ?? null;
   const nextInstruction =
     nextStop?.legFromPrevious?.steps?.[0]?.instruction || 'Follow the optimized route to your first stop.';
   const remainingDistance = geo.position ? remainingDistanceAlongPolyline(geo.position, polyline) : null;
@@ -103,6 +110,32 @@ export function LiveNavigationPanel({ result, geo, active, paused, muted, onTogg
   const arrived = active && !paused && distanceToNextStop != null && distanceToNextStop <= ARRIVAL_METERS;
 
   useEffect(() => {
+    if (!active || paused || muted || !speechSupported || !arrived || !nextStop) {
+      return;
+    }
+    const arrivalKey = `${currentStopIndex}-${nextStop.location?.label ?? ''}`;
+    if (lastArrivalRef.current === arrivalKey) {
+      return;
+    }
+    lastArrivalRef.current = arrivalKey;
+    const label = nextStop.location?.label || 'destination';
+    const message = `You have arrived at ${label}.`;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(message);
+      utterance.rate = 1;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Speech is optional.
+    }
+    // Advance to the next optimized stop after a short pause.
+    const timer = setTimeout(() => {
+      setCurrentStopIndex((index) => (index + 1 < stops.length ? index + 1 : index));
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [active, paused, muted, speechSupported, arrived, nextStop, currentStopIndex, stops.length]);
+
+  useEffect(() => {
     if (!active || paused || muted || !speechSupported || !nextInstruction) {
       return;
     }
@@ -123,6 +156,13 @@ export function LiveNavigationPanel({ result, geo, active, paused, muted, onTogg
   useEffect(() => {
     if (!active) {
       lastSpokenRef.current = '';
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // Speech is optional.
+        }
+      }
     }
   }, [active]);
 

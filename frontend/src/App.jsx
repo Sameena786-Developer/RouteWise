@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { PlannerProvider } from './context/PlannerContext';
 import { MainLayout } from './layouts/MainLayout';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { BackendStatusBadge } from './components/common/BackendStatusBadge';
@@ -112,7 +113,9 @@ export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <AppRoutes />
+        <PlannerProvider>
+          <AppRoutes />
+        </PlannerProvider>
       </BrowserRouter>
     </AuthProvider>
   );

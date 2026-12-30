@@ -201,6 +201,17 @@ export function ResultsPanel({ result, config, onRefreshTraffic }) {
         </h3>
         {(() => {
           const traffic = result.traffic ?? {};
+          const providerInfo = result?.optimizationInfo?.providerInfo ?? {};
+          const routingProvider = String(providerInfo.routingProvider || '').toLowerCase();
+          const fallbackUsed = Boolean(providerInfo.fallbackUsed);
+          const providerLabel =
+            routingProvider === 'tomtom' && Boolean(traffic.available)
+              ? 'TomTom Active'
+              : fallbackUsed
+                ? 'Fallback Active'
+                : routingProvider === 'tomtom' && !Boolean(traffic.available)
+                  ? 'Unavailable'
+                  : 'Fallback Active';
           const available = Boolean(traffic.available);
           const color = String(traffic.color || 'GREY').toLowerCase();
           const colorStyle =
@@ -213,6 +224,9 @@ export function ResultsPanel({ result, config, onRefreshTraffic }) {
                   : '#6b7280';
           return (
             <>
+              <p className="rw-results__inline-note" style={{ fontWeight: 600 }}>
+                Provider status: {providerLabel}
+              </p>
               <p className="rw-results__inline-note" style={{ color: colorStyle, fontWeight: 600 }}>
                 {available
                   ? `${traffic.status || 'NORMAL'} traffic · ${traffic.delayMinutes ?? 0} min delay`
