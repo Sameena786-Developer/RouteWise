@@ -36,6 +36,8 @@ class ProviderParsingAndFallbackTest {
                         "geoapify",
                         geoapifyKey,
                         "https://api.geoapify.com",
+                        "",
+                        "https://api.tomtom.com",
                         "https://photon.komoot.io",
                         "https://nominatim.openstreetmap.org",
                         "https://overpass-api.de/api/interpreter",

@@ -12,8 +12,20 @@ public record RouteDirectionsResult(
         List<double[]> fullPolyline,
         String providerName,
         boolean fallbackUsed,
-        List<String> warnings
+        List<String> warnings,
+        double trafficDelaySeconds
 ) {
+    public RouteDirectionsResult(
+            double totalDistanceMeters,
+            double totalDurationSeconds,
+            List<LegGeometry> legs,
+            List<double[]> fullPolyline,
+            String providerName,
+            boolean fallbackUsed,
+            List<String> warnings
+    ) {
+        this(totalDistanceMeters, totalDurationSeconds, legs, fullPolyline, providerName, fallbackUsed, warnings, 0.0);
+    }
     public record LegGeometry(
             double distanceMeters,
             double durationSeconds,

@@ -93,11 +93,13 @@ export function DestinationList({
               <label className="rw-stops__priority">
                 <span>Priority</span>
                 <select
+                  className="rw-select rw-select--compact"
                   value={stop.deliveryPriority || 'MEDIUM'}
                   onChange={(event) =>
                     onDeliveryPriorityChange?.(stop.id, event.target.value)
                   }
                   disabled={disabled}
+                  aria-label={`Delivery priority for stop ${index + 1}`}
                 >
                   <option value="HIGH">High (urgent)</option>
                   <option value="MEDIUM">Medium (normal)</option>

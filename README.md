@@ -11,7 +11,8 @@ RouteWise is an optimizer, not merely a map or distance calculator.
 - Frontend: React + Vite, React Router, Lucide icons, Leaflet + react-leaflet (OpenStreetMap tiles), and a custom responsive CSS design system.
 - Backend: Java 21 + Spring Boot + Maven + Spring Security + JJWT + Spring Data JPA.
 - Database: MySQL (`routewise_db`).
-- Routing: Geoapify primary, OSRM fallback where public endpoint terms permit.
+- Routing: TomTom primary when `TOMTOM_API_KEY` is set, Geoapify next, OSRM fallback where public endpoint terms permit.
+- Traffic: TomTom live traffic provides traffic-aware duration, delay, congestion status and turn-by-turn guidance. Without a key, RouteWise shows "Live traffic unavailable – using standard routing." and uses static road-network durations.
 - Geocoding: Geoapify primary, OpenStreetMap Nominatim next, Photon last (India-restricted
   results with a Davanagere/Ranebennur/Karnataka search bias).
 - Places: OpenStreetMap Overpass API adds named streets, shops, hospitals, colleges, markets
@@ -29,6 +30,8 @@ Never commit real credentials, passwords, or JWT signing keys.
    - `MYSQL_PASSWORD`
    - `JWT_SECRET` (at least 32 characters for HS256 signing)
    - `JWT_EXPIRATION_MS` (default: `86400000`)
+   - `TOMTOM_API_KEY` (optional; enables live traffic-aware routing)
+   - `TOMTOM_BASE_URL` (default: `https://api.tomtom.com`)
    `backend/src/main/resources/application.yml` automatically imports `.env` / `../.env` when present via `spring.config.import` (and OS environment variables override file values).
 2. Ensure `routewise_db` and your local MySQL user have privileges configured in MySQL 8.0.
 3. Copy `frontend/.env.example` to `frontend/.env` if not present:

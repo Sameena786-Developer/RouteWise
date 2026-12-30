@@ -222,6 +222,7 @@ public class RoutePlanningService {
                                 limitations
                         )
                 ),
+                buildTrafficInfo(directions),
                 explanation
         );
     }
@@ -402,6 +403,41 @@ public class RoutePlanningService {
             }
         }
         return new RouteOptimizeResponse.MapBounds(minLat, minLon, maxLat, maxLon);
+    }
+
+    private static RouteOptimizeResponse.TrafficInfo buildTrafficInfo(RouteDirectionsResult directions) {
+        String provider = directions.providerName();
+        boolean available = "tomtom".equalsIgnoreCase(provider) && !directions.fallbackUsed();
+        double delaySeconds = directions.trafficDelaySeconds();
+        double delayMinutes = Math.round((delaySeconds / 60.0) * 10.0) / 10.0;
+        String status;
+        String color;
+        String message;
+        if (!available) {
+            status = "UNAVAILABLE";
+            color = "GREY";
+            message = "Live traffic unavailable – using standard routing.";
+        } else if (delaySeconds <= 60.0) {
+            status = "NORMAL";
+            color = "GREEN";
+            message = "Live traffic is flowing normally.";
+        } else if (delaySeconds <= 300.0) {
+            status = "MODERATE";
+            color = "YELLOW";
+            message = "Moderate traffic delay detected.";
+        } else {
+            status = "HEAVY";
+            color = "RED";
+            message = "Heavy traffic delay detected.";
+        }
+        return new RouteOptimizeResponse.TrafficInfo(
+                available,
+                status,
+                color,
+                delayMinutes,
+                message,
+                java.time.Instant.now().toString()
+        );
     }
 
     private static double round2(double value) {

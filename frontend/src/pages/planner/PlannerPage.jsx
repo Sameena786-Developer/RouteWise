@@ -123,6 +123,16 @@ export function PlannerPage() {
     }
   }, [geo.position, geo.tracking]);
 
+  useEffect(() => {
+    if (!navigationActive || resultStale) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      handleOptimize();
+    }, 120000);
+    return () => clearInterval(timer);
+  }, [navigationActive, resultStale]);
+
   const limits = config?.limits;
 
   function markStale() {

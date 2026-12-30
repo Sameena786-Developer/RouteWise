@@ -42,7 +42,8 @@ public record RouteConfigResponse(
             boolean geoapifyConfigured,
             boolean geocodingFallbackActive,
             boolean routingFallbackActive,
-            boolean llmConfigured,
+            boolean liveTrafficAvailable,
+            boolean llmConfigured,
             List<String> notices
     ) {
     }

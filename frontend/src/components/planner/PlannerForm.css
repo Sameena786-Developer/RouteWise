@@ -325,7 +325,7 @@
   justify-content: center;
   width: 16px;
   height: 24px;
-  margin-top: 1.35rem;
+  margin-top: 2.8rem;
   color: var(--color-text-muted);
   cursor: grab;
 }
@@ -349,7 +349,7 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  margin-top: 1.35rem;
+  margin-top: 2.8rem;
   border-radius: 50%;
   background: var(--color-surface-inset);
   border: 1px solid var(--color-border-strong);
@@ -620,4 +620,70 @@
   font-size: var(--text-caption);
   color: var(--color-text-muted);
   line-height: 1.45;
+}
+
+/* Delivery priority controls */
+.rw-stops__priority {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+
+.rw-stops__priority > span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  flex: 0 0 auto;
+}
+
+/* Shared select styling so native dropdowns match the inset fields */
+.rw-select {
+  min-height: 34px;
+  padding: 0.3rem 2rem 0.3rem 0.6rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-inset);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237D8784' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.55rem center;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast),
+    background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.rw-select:hover:not(:disabled) {
+  border-color: var(--color-border-accent);
+}
+
+.rw-select:focus {
+  outline: none;
+  background-color: #10302c;
+  border-color: var(--color-accent);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(245, 160, 75, 0.22);
+}
+
+.rw-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rw-select--compact {
+  min-height: 30px;
+  padding: 0.2rem 1.8rem 0.2rem 0.5rem;
+  font-size: 0.72rem;
+}
+
+/* Priority mode select sits on its own line and should read like a field */
+.rw-field select.rw-select {
+  width: 100%;
 }

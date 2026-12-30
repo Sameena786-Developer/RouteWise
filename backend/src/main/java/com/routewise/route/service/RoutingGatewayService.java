@@ -8,10 +8,12 @@ import com.routewise.route.dto.VehicleType;
 import com.routewise.route.provider.GeoapifyGeocodingProvider;
 import com.routewise.route.provider.GeoapifyRoutingProvider;
 import com.routewise.route.provider.InMemoryTtlCache;
+import com.routewise.route.provider.TomTomRoutingProvider;
 import com.routewise.route.provider.OsrmRoutingProvider;
 import com.routewise.route.provider.ProviderRoutingException;
 import com.routewise.route.provider.RouteDirectionsResult;
 import com.routewise.route.provider.RouteMatrixResult;
+import com.routewise.route.provider.RoutingProvider;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -22,6 +24,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -36,20 +39,24 @@ public class RoutingGatewayService {
     public static final int MAX_MATRIX_ELEMENTS = 1000;
 
     private final GeoapifyGeocodingProvider geoapifyGeocodingProvider;
-    private final GeoapifyRoutingProvider primaryRoutingProvider;
+    private final TomTomRoutingProvider tomtomRoutingProvider;
+    private final GeoapifyRoutingProvider geoapifyRoutingProvider;
     private final OsrmRoutingProvider fallbackRoutingProvider;
     private final AppProperties appProperties;
     private final InMemoryTtlCache<RouteMatrixResult> matrixCache;
     private final InMemoryTtlCache<RouteDirectionsResult> directionsCache;
 
+    @Autowired
     public RoutingGatewayService(
             GeoapifyGeocodingProvider geoapifyGeocodingProvider,
-            GeoapifyRoutingProvider primaryRoutingProvider,
+            TomTomRoutingProvider tomtomRoutingProvider,
+            GeoapifyRoutingProvider geoapifyRoutingProvider,
             OsrmRoutingProvider fallbackRoutingProvider,
             AppProperties appProperties
     ) {
         this.geoapifyGeocodingProvider = geoapifyGeocodingProvider;
-        this.primaryRoutingProvider = primaryRoutingProvider;
+        this.tomtomRoutingProvider = tomtomRoutingProvider;
+        this.geoapifyRoutingProvider = geoapifyRoutingProvider;
         this.fallbackRoutingProvider = fallbackRoutingProvider;
         this.appProperties = appProperties;
         long ttl = appProperties.providers() != null && appProperties.providers().cacheTtlSeconds() > 0
@@ -57,6 +64,15 @@ public class RoutingGatewayService {
                 : 900L;
         this.matrixCache = new InMemoryTtlCache<>(250, ttl);
         this.directionsCache = new InMemoryTtlCache<>(250, ttl);
+    }
+
+    public RoutingGatewayService(
+            GeoapifyGeocodingProvider geoapifyGeocodingProvider,
+            GeoapifyRoutingProvider primaryRoutingProvider,
+            OsrmRoutingProvider fallbackRoutingProvider,
+            AppProperties appProperties
+    ) {
+        this(geoapifyGeocodingProvider, null, primaryRoutingProvider, fallbackRoutingProvider, appProperties);
     }
 
     public RouteMatrixResult fetchMatrix(List<LocationPointDto> locations, VehicleType vehicleType) {
@@ -67,15 +83,16 @@ public class RoutingGatewayService {
         }
 
         RouteMatrixResult result;
-        if (primaryRoutingProvider.isAvailable()) {
+        RoutingProvider primary = selectPrimaryRoutingProvider();
+        if (primary != null) {
             try {
-                result = primaryRoutingProvider.computeMatrix(locations, vehicleType);
+                result = primary.computeMatrix(locations, vehicleType);
             } catch (ProviderRoutingException ex) {
                 if ("UNROUTABLE_LOCATION".equals(ex.getCode())) {
                     throw ex;
                 }
-                log.warn("Primary Geoapify matrix failed ({}), trying OSRM fallback: {}", ex.getCode(), ex.getMessage());
-                result = fallbackRoutingProvider.computeMatrix(locations, vehicleType);
+                log.warn("Primary {} matrix failed ({}), trying fallback: {}", primary.providerName(), ex.getCode(), ex.getMessage());
+                result = computeMatrixFallback(locations, vehicleType, primary);
             }
         } else {
             result = fallbackRoutingProvider.computeMatrix(locations, vehicleType);
@@ -93,15 +110,16 @@ public class RoutingGatewayService {
         }
 
         RouteDirectionsResult result;
-        if (primaryRoutingProvider.isAvailable()) {
+        RoutingProvider primary = selectPrimaryRoutingProvider();
+        if (primary != null) {
             try {
-                result = primaryRoutingProvider.computeRoute(orderedLocations, vehicleType);
+                result = primary.computeRoute(orderedLocations, vehicleType);
             } catch (ProviderRoutingException ex) {
                 if ("UNROUTABLE_LOCATION".equals(ex.getCode())) {
                     throw ex;
                 }
-                log.warn("Primary Geoapify routing failed ({}), trying OSRM fallback: {}", ex.getCode(), ex.getMessage());
-                result = fallbackRoutingProvider.computeRoute(orderedLocations, vehicleType);
+                log.warn("Primary {} routing failed ({}), trying fallback: {}", primary.providerName(), ex.getCode(), ex.getMessage());
+                result = computeRouteFallback(orderedLocations, vehicleType, primary);
             }
         } else {
             result = fallbackRoutingProvider.computeRoute(orderedLocations, vehicleType);
@@ -135,13 +153,17 @@ public class RoutingGatewayService {
                 ))
                 .toList();
 
-        boolean geoapifyReady = geoapifyGeocodingProvider.isAvailable() && primaryRoutingProvider.isAvailable();
+        boolean geoapifyReady = geoapifyGeocodingProvider.isAvailable() && geoapifyRoutingProvider.isAvailable();
+        boolean tomtomReady = tomtomRoutingProvider != null && tomtomRoutingProvider.isAvailable();
         boolean llmConfigured = appProperties.llm() != null
                 && appProperties.llm().geminiApiKey() != null
                 && !appProperties.llm().geminiApiKey().isBlank()
                 && !appProperties.llm().geminiApiKey().startsWith("replace_");
 
         List<String> notices = new ArrayList<>();
+        if (!tomtomReady) {
+            notices.add("TOMTOM_API_KEY is not configured; live traffic is unavailable and travel times are static road-network estimates.");
+        }
         if (!geoapifyReady) {
             notices.add("GEOAPIFY_API_KEY is not configured; using OpenStreetMap Nominatim and OSRM public services with caching and rate limiting.");
         }
@@ -159,10 +181,11 @@ public class RoutingGatewayService {
                 ),
                 new RouteConfigResponse.ProviderStatus(
                         geoapifyReady ? "geoapify" : "nominatim",
-                        geoapifyReady ? "geoapify" : "osrm-fallback",
+                        tomtomReady ? "tomtom" : (geoapifyReady ? "geoapify" : "osrm-fallback"),
                         geoapifyReady,
                         !geoapifyReady,
-                        !geoapifyReady,
+                        !tomtomReady && !geoapifyReady,
+                        tomtomReady,
                         llmConfigured,
                         notices
                 ),
@@ -174,7 +197,8 @@ public class RoutingGatewayService {
                 ),
                 "Map tiles © OpenStreetMap contributors | Geocoding via "
                         + (geoapifyReady ? "Geoapify" : "OpenStreetMap Nominatim")
-                        + " | Routing via " + (geoapifyReady ? "Geoapify" : "OSRM")
+                        + " | Routing via " + (tomtomReady ? "TomTom" : (geoapifyReady ? "Geoapify" : "OSRM"))
+                        + (tomtomReady ? " | Live traffic via TomTom" : "")
         );
     }
 
@@ -195,6 +219,44 @@ public class RoutingGatewayService {
             case VAN -> fuel != null && fuel.vanKmPerLiter() > 0 ? fuel.vanKmPerLiter() : 11.0;
             case WALKING -> null;
         };
+    }
+
+    private RoutingProvider selectPrimaryRoutingProvider() {
+        if (tomtomRoutingProvider != null && tomtomRoutingProvider.isAvailable()) {
+            return tomtomRoutingProvider;
+        }
+        if (geoapifyRoutingProvider != null && geoapifyRoutingProvider.isAvailable()) {
+            return geoapifyRoutingProvider;
+        }
+        return null;
+    }
+
+    private RouteMatrixResult computeMatrixFallback(List<LocationPointDto> locations, VehicleType vehicleType, RoutingProvider failedPrimary) {
+        if (failedPrimary != geoapifyRoutingProvider && geoapifyRoutingProvider != null && geoapifyRoutingProvider.isAvailable()) {
+            try {
+                return geoapifyRoutingProvider.computeMatrix(locations, vehicleType);
+            } catch (ProviderRoutingException ex) {
+                if ("UNROUTABLE_LOCATION".equals(ex.getCode())) {
+                    throw ex;
+                }
+                log.warn("Geoapify matrix failed ({}), trying OSRM fallback: {}", ex.getCode(), ex.getMessage());
+            }
+        }
+        return fallbackRoutingProvider.computeMatrix(locations, vehicleType);
+    }
+
+    private RouteDirectionsResult computeRouteFallback(List<LocationPointDto> orderedLocations, VehicleType vehicleType, RoutingProvider failedPrimary) {
+        if (failedPrimary != geoapifyRoutingProvider && geoapifyRoutingProvider != null && geoapifyRoutingProvider.isAvailable()) {
+            try {
+                return geoapifyRoutingProvider.computeRoute(orderedLocations, vehicleType);
+            } catch (ProviderRoutingException ex) {
+                if ("UNROUTABLE_LOCATION".equals(ex.getCode())) {
+                    throw ex;
+                }
+                log.warn("Geoapify routing failed ({}), trying OSRM fallback: {}", ex.getCode(), ex.getMessage());
+            }
+        }
+        return fallbackRoutingProvider.computeRoute(orderedLocations, vehicleType);
     }
 
     private static String buildCacheKey(String prefix, List<LocationPointDto> locations, VehicleType vehicleType) {

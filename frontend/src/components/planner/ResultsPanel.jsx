@@ -199,12 +199,41 @@ export function ResultsPanel({ result, config, onRefreshTraffic }) {
         <h3 className="rw-results__heading">
           Traffic status
         </h3>
-        <p className="rw-results__inline-note">
-          Traffic data is unavailable: no live traffic provider is configured. Travel times are static road-network estimates, not live traffic.
-        </p>
-        <button type="button" className="btn btn-secondary" onClick={onRefreshTraffic} disabled={!onRefreshTraffic}>
-          Refresh traffic
-        </button>
+        {(() => {
+          const traffic = result.traffic ?? {};
+          const available = Boolean(traffic.available);
+          const color = String(traffic.color || 'GREY').toLowerCase();
+          const colorStyle =
+            color === 'green'
+              ? '#16a34a'
+              : color === 'yellow'
+                ? '#ca8a04'
+                : color === 'red'
+                  ? '#dc2626'
+                  : '#6b7280';
+          return (
+            <>
+              <p className="rw-results__inline-note" style={{ color: colorStyle, fontWeight: 600 }}>
+                {available
+                  ? `${traffic.status || 'NORMAL'} traffic · ${traffic.delayMinutes ?? 0} min delay`
+                  : traffic.message || 'Live traffic unavailable – using standard routing.'}
+              </p>
+              {available && (
+                <p className="rw-results__inline-note">
+                  {traffic.message} Last updated: {traffic.lastUpdated ? new Date(traffic.lastUpdated).toLocaleTimeString() : 'n/a'}.
+                </p>
+              )}
+              {!available && (
+                <p className="rw-results__inline-note">
+                  Live traffic unavailable – using standard routing.
+                </p>
+              )}
+              <button type="button" className="btn btn-secondary" onClick={onRefreshTraffic} disabled={!onRefreshTraffic}>
+                Refresh traffic
+              </button>
+            </>
+          );
+        })()}
       </section>
 
       {result.explanation && (

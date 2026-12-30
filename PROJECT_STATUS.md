@@ -306,8 +306,16 @@
 - Traffic is explicitly reported as unavailable with a labelled fallback; no fake traffic data is generated.
 - Checks: backend `mvn test` -> 73 tests passed; frontend `npm test -- --run` -> 35 tests passed; frontend `npm run build` passed.
 
+## Session: TomTom live traffic integration
+- Added `TomTomRoutingProvider` (TomTom Matrix + Calculate Route APIs) as the primary routing provider when `TOMTOM_API_KEY` is set; Geoapify and OSRM remain fallbacks.
+- Routing now returns traffic-aware duration, traffic delay, congestion status (GREEN/YELLOW/RED), last-updated timestamp, and turn-by-turn steps from TomTom.
+- Added `TrafficInfo` to `RouteOptimizeResponse` and `liveTrafficAvailable` to route config; frontend ResultsPanel shows traffic status, delay, message and last updated time.
+- Configured the provided TomTom key locally in `.env`; `.env.example` keeps a placeholder only.
+- Verified authentication, routing, traffic delay, and alternative routes with real Bengaluru → Davanagere → Ranebennur requests (provider `tomtom`, fallback false, MODERATE traffic, 2-minute delay).
+- Checks: backend `mvn test` -> 73 passed; frontend `npm test -- --run` -> 35 passed; frontend `npm run build` passed.
+
 ## NEXT
-Add a real traffic provider integration if a key becomes available, add journeys/history persistence (`/api/v1/journeys/**`) for the dashboard, and test live device GPS/navigation on Android Chrome. Set `GEMINI_API_KEY` locally to try real Gemini classification and rewording. Do not change the Phase 4 contract fields without a documented decision.
+Test live device GPS/navigation on Android Chrome, add journeys/history persistence (`/api/v1/journeys/**`) for the dashboard, and set `GEMINI_API_KEY` locally to try real Gemini classification and rewording. Do not change the Phase 4 contract fields without a documented decision.
 
 ## Decisions confirmed
 - MySQL schema/database: `routewise_db` verified live on MySQL 8.0 (`routewise_user`@`localhost`), preserving all pre-existing tables and user rows.

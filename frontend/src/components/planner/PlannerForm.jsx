@@ -147,9 +147,11 @@ export function PlannerForm({
         <label className="rw-field">
           <span className="rw-field__label">Delivery priority mode</span>
           <select
+            className="rw-select"
             value={priorityMode || 'BALANCED'}
             onChange={(event) => onPriorityModeChange?.(event.target.value)}
             disabled={disabled}
+            aria-label="Delivery priority mode"
           >
             <option value="STRICT">Strict priority: high, then medium, then low</option>
             <option value="BALANCED">Balanced priority: prefer urgent stops while balancing distance and time</option>

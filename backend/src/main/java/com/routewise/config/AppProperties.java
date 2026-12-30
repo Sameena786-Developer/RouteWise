@@ -44,6 +44,8 @@ public record AppProperties(
             String routingProvider,
             String geoapifyApiKey,
             String geoapifyBaseUrl,
+            String tomtomApiKey,
+            String tomtomBaseUrl,
             String photonBaseUrl,
             String nominatimBaseUrl,
             String overpassBaseUrl,

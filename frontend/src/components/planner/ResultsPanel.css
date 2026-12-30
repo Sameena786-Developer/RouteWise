@@ -420,3 +420,36 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Delivery priority badge on each optimized stop */
+.rw-delivery-priority {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.4rem;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  border: 1px solid transparent;
+}
+
+.rw-delivery-priority--high {
+  background: rgba(207, 106, 76, 0.16);
+  color: #B0442A;
+  border-color: rgba(207, 106, 76, 0.4);
+}
+
+.rw-delivery-priority--medium {
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+  border-color: var(--color-border-accent);
+}
+
+.rw-delivery-priority--low {
+  background: rgba(143, 165, 133, 0.16);
+  color: #3E6A38;
+  border-color: rgba(143, 165, 133, 0.4);
+}

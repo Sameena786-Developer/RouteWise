@@ -44,6 +44,8 @@ routewise:
     routing-provider: ${ROUTING_PROVIDER:geoapify}
     geoapify-api-key: ${GEOAPIFY_API_KEY:}
     geoapify-base-url: ${GEOAPIFY_BASE_URL:https://api.geoapify.com}
+    tomtom-api-key: ${TOMTOM_API_KEY:}
+    tomtom-base-url: ${TOMTOM_BASE_URL:https://api.tomtom.com}
     photon-base-url: ${PHOTON_BASE_URL:https://photon.komoot.io}
     nominatim-base-url: ${NOMINATIM_BASE_URL:https://nominatim.openstreetmap.org}
     overpass-base-url: ${OVERPASS_BASE_URL:https://overpass-api.de/api/interpreter}

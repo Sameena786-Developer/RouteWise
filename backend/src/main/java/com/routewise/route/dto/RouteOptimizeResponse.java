@@ -16,6 +16,7 @@ public record RouteOptimizeResponse(
         RouteSummary summary,
         BaselineComparison baselineComparison,
         OptimizationInfo optimizationInfo,
+        TrafficInfo traffic,
         ExplanationDto explanation
 ) {
     public record OptimizedStop(
@@ -125,6 +126,16 @@ public record RouteOptimizeResponse(
             boolean fallbackUsed,
             List<String> warnings,
             List<String> limitations
+    ) {
+    }
+
+    public record TrafficInfo(
+            boolean available,
+            String status,
+            String color,
+            double delayMinutes,
+            String message,
+            String lastUpdated
     ) {
     }
 
